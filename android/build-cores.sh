@@ -4,7 +4,7 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 abi=${1:-arm64-v8a}; shift || true
-machines=${*:-x64sc x128 xvic xpet xplus4 xcbm2 xcbm5x0 x64dtv xscpu64}
+machines=${*:-x64sc x64 x128 xvic xpet xplus4 xcbm2 xcbm5x0 x64dtv xscpu64}
 out=$here/app/src/main/jniLibs/$abi
 mkdir -p "$out" "$here/.cores"
 for m in $machines; do

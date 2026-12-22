@@ -12,7 +12,7 @@ import android.view.View
  * Plain placeholder keyboard with C64 labels, used for every machine until the real
  * per-machine keyboards exist. SHIFT, C= and CTRL stay down until the next key.
  */
-class TestKeyboard(context: Context) : View(context) {
+class TestKeyboard(context: Context) : View(context), KeyboardPanel {
     private class Key(val label: String, val code: Int, val width: Float, val sticky: Boolean) {
         val rect = RectF()
     }
@@ -40,6 +40,9 @@ class TestKeyboard(context: Context) : View(context) {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
     }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (240 * resources.displayMetrics.density).toInt())
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         val rowHeight = h / rows.size.toFloat()
@@ -94,7 +97,7 @@ class TestKeyboard(context: Context) : View(context) {
         held.clear()
     }
 
-    fun releaseAll() {
+    override fun releaseAll() {
         (touches.values + held).forEach { Host.key(it.code, false) }
         touches.clear()
         held.clear()

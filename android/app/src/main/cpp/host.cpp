@@ -12,6 +12,8 @@
 #include <cstdarg>
 #include <cstring>
 #include <deque>
+#include <functional>
+#include <future>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -40,12 +42,19 @@ struct Core {
     decltype(&retro_set_audio_sample_batch) set_audio_batch;
     decltype(&retro_set_input_poll) set_poll;
     decltype(&retro_set_input_state) set_state;
+    decltype(&retro_set_controller_port_device) set_controller;
+    void (*key_matrix)(int row, int col, int pressed);
+    decltype(&retro_serialize_size) state_size;
+    decltype(&retro_serialize) save_state;
+    decltype(&retro_unserialize) load_state;
 } core;
 
 struct KeyEvent { unsigned code; bool down; };
 
 std::thread emu;
-std::atomic<bool> running{false}, paused{false}, reset_requested{false};
+std::atomic<bool> running{false}, paused{false}, fast_forward{false};
+std::atomic<unsigned> pad_buttons{0};
+std::atomic<int> stick[4];  // left x, left y, right x, right y
 std::atomic<float> aspect{4.0f / 3.0f};
 std::atomic<long> frames{0};
 std::mutex pause_mutex;
@@ -57,12 +66,33 @@ int window_w = 0, window_h = 0;
 
 std::mutex key_mutex;
 std::deque<KeyEvent> key_queue;
-long key_changed_at[RETROK_LAST];
+constexpr unsigned MATRIX = 0x1000;  // key codes from here on are matrix positions
+std::unordered_map<unsigned, long> key_changed_at;
+std::unordered_map<unsigned, bool> matrix_state;
 retro_keyboard_event_t key_callback = nullptr;
 bool key_state[RETROK_LAST];
 
-std::string system_dir, save_dir;
+std::string system_dir, save_dir, content_path;
+
+struct Option {
+    std::string key, category, title, info, fallback;
+    std::vector<std::pair<std::string, std::string>> values;  // value, label
+    bool visible = true;
+};
+// `options` belongs to the emulation thread once it runs. Everything the UI reads is
+// guarded by option_mutex, and changes from the UI arrive as tasks.
+std::mutex option_mutex;
 std::unordered_map<std::string, std::string> options;
+std::vector<Option> option_list;
+std::vector<std::pair<std::string, std::string>> option_categories;
+bool options_changed = false;
+retro_core_options_update_display_callback_t update_display = nullptr;
+
+retro_disk_control_ext_callback disks{};
+std::string message;  // latest message from the core, guarded by option_mutex
+
+std::mutex task_mutex;
+std::deque<std::function<void()>> tasks;  // run between frames
 std::vector<int16_t> audio_frame;
 AAudioStream *audio = nullptr;
 int audio_rate = 0;
@@ -80,8 +110,72 @@ void set_aspect(const retro_game_geometry &g) {
     else if (g.base_height) aspect = float(g.base_width) / g.base_height;
 }
 
+void read_options(const retro_core_options_v2 *def) {
+    std::lock_guard<std::mutex> lock(option_mutex);
+    option_categories.clear();
+    option_list.clear();
+    for (auto *c = def->categories; c && c->key; c++) option_categories.emplace_back(c->key, c->desc);
+    for (auto *d = def->definitions; d->key; d++) {
+        Option o;
+        o.key = d->key;
+        o.category = d->category_key ? d->category_key : "";
+        o.title = d->desc_categorized ? d->desc_categorized : d->desc ? d->desc : d->key;
+        if (const char *info = d->info_categorized ? d->info_categorized : d->info) o.info = info;
+        for (auto *v = d->values; v->value; v++) o.values.emplace_back(v->value, v->label ? v->label : v->value);
+        if (o.values.empty()) continue;
+        o.fallback = d->default_value ? d->default_value : o.values[0].first;
+        options.emplace(o.key, o.fallback);
+        option_list.push_back(std::move(o));
+    }
+}
+
 bool environment(unsigned cmd, void *data) {
     switch (cmd) {
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            *static_cast<unsigned *>(data) = 2;
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+            read_options(static_cast<retro_core_options_v2 *>(data));
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
+            read_options(static_cast<retro_core_options_v2_intl *>(data)->us);
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY: {
+            auto *d = static_cast<retro_core_option_display *>(data);
+            std::lock_guard<std::mutex> lock(option_mutex);
+            for (Option &o : option_list) if (o.key == d->key) o.visible = d->visible;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK:
+            update_display = static_cast<retro_core_options_update_display_callback *>(data)->callback;
+            return true;
+        case RETRO_ENVIRONMENT_SET_VARIABLE: {
+            if (!data) return true;
+            auto *v = static_cast<retro_variable *>(data);
+            std::lock_guard<std::mutex> lock(option_mutex);
+            options[v->key] = v->value;
+            options_changed = true;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
+            *static_cast<unsigned *>(data) = 1;
+            return true;
+        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
+            disks = *static_cast<retro_disk_control_ext_callback *>(data);
+            return true;
+        case RETRO_ENVIRONMENT_SET_MESSAGE: {
+            std::lock_guard<std::mutex> lock(option_mutex);
+            message = static_cast<retro_message *>(data)->msg;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+            return true;
+        case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
+            *static_cast<bool *>(data) = fast_forward;
+            return true;
+        case RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE:
+            if (data) fast_forward = static_cast<retro_fastforwarding_override *>(data)->fastforward;
+            return true;
         case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
             static_cast<retro_log_callback *>(data)->log = core_log;
             return true;
@@ -98,15 +192,6 @@ bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
             key_callback = static_cast<retro_keyboard_callback *>(data)->callback;
             return true;
-        case RETRO_ENVIRONMENT_SET_VARIABLES:
-            // "Description; default|other|..."
-            for (auto *v = static_cast<retro_variable *>(data); v->key; v++) {
-                const char *values = v->value ? strstr(v->value, "; ") : nullptr;
-                if (!values) continue;
-                values += 2;
-                options.emplace(v->key, std::string(values, strcspn(values, "|")));
-            }
-            return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE: {
             auto *v = static_cast<retro_variable *>(data);
             auto it = options.find(v->key);
@@ -114,7 +199,8 @@ bool environment(unsigned cmd, void *data) {
             return v->value != nullptr;
         }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-            *static_cast<bool *>(data) = false;
+            *static_cast<bool *>(data) = options_changed;
+            options_changed = false;
             return true;
         case RETRO_ENVIRONMENT_SET_GEOMETRY:
             set_aspect(*static_cast<retro_game_geometry *>(data));
@@ -167,17 +253,58 @@ void input_poll() {
     std::lock_guard<std::mutex> lock(key_mutex);
     while (!key_queue.empty()) {
         KeyEvent e = key_queue.front();
-        if (frames - key_changed_at[e.code] < KEY_HOLD_FRAMES) break;
+        auto last = key_changed_at.find(e.code);
+        if (last != key_changed_at.end() && frames - last->second < KEY_HOLD_FRAMES) break;
         key_queue.pop_front();
-        if (key_state[e.code] == e.down) continue;
-        key_state[e.code] = e.down;
+        bool &state = e.code >= MATRIX ? matrix_state[e.code] : key_state[e.code];
+        if (state == e.down) continue;
+        state = e.down;
         key_changed_at[e.code] = frames;
-        if (key_callback) key_callback(e.down, e.code, 0, 0);
+        if (e.code >= MATRIX) core.key_matrix(int(e.code >> 4 & 0xff) - 8, e.code & 0xf, e.down);
+        else if (key_callback) key_callback(e.down, e.code, 0, 0);
     }
 }
 
-int16_t input_state(unsigned, unsigned device, unsigned, unsigned id) {
-    return device == RETRO_DEVICE_KEYBOARD && id < RETROK_LAST && key_state[id];
+int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
+    switch (device & RETRO_DEVICE_MASK) {
+        case RETRO_DEVICE_KEYBOARD:
+            return id < RETROK_LAST && key_state[id];
+        case RETRO_DEVICE_JOYPAD:
+            if (port != 0) return 0;
+            if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(pad_buttons);
+            return id < 16 && (pad_buttons >> id & 1);
+        case RETRO_DEVICE_ANALOG:
+            return port == 0 && index < 2 && id < 2 ? int16_t(stick[index * 2 + id]) : 0;
+        default:
+            return 0;
+    }
+}
+
+void run_tasks() {
+    for (;;) {
+        std::function<void()> task;
+        {
+            std::lock_guard<std::mutex> lock(task_mutex);
+            if (tasks.empty()) return;
+            task = std::move(tasks.front());
+            tasks.pop_front();
+        }
+        task();
+    }
+}
+
+void post(std::function<void()> task) {
+    std::lock_guard<std::mutex> lock(task_mutex);
+    tasks.push_back(std::move(task));
+}
+
+// Runs a task between frames and waits for its answer.
+bool ask(std::function<bool()> task) {
+    if (!running || paused) return false;
+    auto done = std::make_shared<std::promise<bool>>();
+    auto result = done->get_future();
+    post([done, task = std::move(task)] { done->set_value(task()); });
+    return result.wait_for(std::chrono::seconds(3)) == std::future_status::ready && result.get();
 }
 
 void close_audio() {
@@ -225,12 +352,16 @@ void emu_loop() {
     core.set_poll(input_poll);
     core.set_state(input_state);
     core.init();
-    if (!core.load_game(nullptr)) {
+    retro_game_info game{};
+    game.path = content_path.c_str();
+    if (!core.load_game(content_path.empty() ? nullptr : &game)) {
         LOG(ANDROID_LOG_ERROR, "core failed to start");
         running = false;
         core.deinit();
         return;
     }
+    core.set_controller(0, RETRO_DEVICE_JOYPAD);
+    core.set_controller(1, RETRO_DEVICE_JOYPAD);
     retro_system_av_info info{};
     core.get_av_info(&info);
     set_aspect(info.geometry);
@@ -255,12 +386,13 @@ void emu_loop() {
             last_open = frames;
             open_audio();
         }
-        if (reset_requested.exchange(false)) core.reset();
+        run_tasks();
         audio_frame.clear();
         core.run();
         frames++;
         next += frame_time;
-        if (play_audio()) next = clock::now();
+        if (fast_forward) next = clock::now();
+        else if (play_audio()) next = clock::now();
         else std::this_thread::sleep_until(next);
     }
     close_audio();
@@ -284,7 +416,7 @@ std::string str(JNIEnv *env, jstring s) {
 
 #define JNI(ret, name) extern "C" JNIEXPORT ret JNICALL Java_dev_c64hobby_emulator_Host_##name
 
-JNI(jboolean, start)(JNIEnv *env, jobject, jstring library, jstring system, jstring save) {
+JNI(jboolean, start)(JNIEnv *env, jobject, jstring library, jstring system, jstring save, jstring content) {
     if (running || emu.joinable()) return false;
     void *lib = dlopen(str(env, library).c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!lib) {
@@ -301,12 +433,19 @@ JNI(jboolean, start)(JNIEnv *env, jobject, jstring library, jstring system, jstr
               load(lib, core.set_audio, "retro_set_audio_sample") &&
               load(lib, core.set_audio_batch, "retro_set_audio_sample_batch") &&
               load(lib, core.set_poll, "retro_set_input_poll") &&
-              load(lib, core.set_state, "retro_set_input_state");
+              load(lib, core.set_state, "retro_set_input_state") &&
+              load(lib, core.set_controller, "retro_set_controller_port_device") &&
+              load(lib, core.key_matrix, "retro_key_matrix") &&
+              load(lib, core.state_size, "retro_serialize_size") &&
+              load(lib, core.save_state, "retro_serialize") &&
+              load(lib, core.load_state, "retro_unserialize");
     if (!ok) return false;
     system_dir = str(env, system);
     save_dir = str(env, save);
+    if (content) content_path = str(env, content);
     options["vice_gfx_colors"] = "24bit";  // Android cores default to 16-bit colour
-    for (long &t : key_changed_at) t = -KEY_HOLD_FRAMES;
+    options.emplace("vice_mapper_select", "---");  // the app has its own keyboard
+    options_changed = false;
     running = true;
     emu = std::thread(emu_loop);
     return true;
@@ -342,6 +481,121 @@ JNI(void, key)(JNIEnv *, jobject, jint code, jboolean down) {
     key_queue.push_back({unsigned(code), bool(down)});
 }
 
-JNI(void, reset)(JNIEnv *, jobject) { reset_requested = true; }
+// Presses a key by its place in the machine's keyboard matrix. Row -3 is RESTORE.
+JNI(void, matrixKey)(JNIEnv *, jobject, jint row, jint col, jboolean down) {
+    std::lock_guard<std::mutex> lock(key_mutex);
+    key_queue.push_back({MATRIX | unsigned(row + 8) << 4 | unsigned(col), bool(down)});
+}
+
+JNI(void, reset)(JNIEnv *, jobject) { post([] { core.reset(); }); }
+
+JNI(void, setPad)(JNIEnv *, jobject, jint buttons, jint lx, jint ly, jint rx, jint ry) {
+    pad_buttons = unsigned(buttons);
+    stick[0] = lx;
+    stick[1] = ly;
+    stick[2] = rx;
+    stick[3] = ry;
+}
+
+JNI(void, setFastForward)(JNIEnv *, jobject, jboolean value) { fast_forward = value; }
+JNI(jboolean, isFastForward)(JNIEnv *, jobject) { return fast_forward; }
+
+JNI(void, setOption)(JNIEnv *env, jobject, jstring key, jstring value) {
+    auto apply = [k = str(env, key), v = str(env, value)] {
+        {
+            std::lock_guard<std::mutex> lock(option_mutex);
+            options[k] = v;
+            options_changed = true;
+        }
+        if (update_display) update_display();
+    };
+    if (running) post(apply);
+    else apply();
+}
+
+// One record per option: category, key, title, info, current, default, then value and label pairs.
+JNI(jobjectArray, options)(JNIEnv *env, jobject) {
+    std::lock_guard<std::mutex> lock(option_mutex);
+    std::vector<std::string> records;
+    for (const auto &c : option_categories) {
+        for (const Option &o : option_list) {
+            if (o.category != c.first || !o.visible) continue;
+            std::string r = c.second + '\x1f' + o.key + '\x1f' + o.title + '\x1f' + o.info + '\x1f' +
+                            options[o.key] + '\x1f' + o.fallback;
+            for (const auto &v : o.values) r += '\x1f' + v.first + '\x1f' + v.second;
+            records.push_back(std::move(r));
+        }
+    }
+    jobjectArray out = env->NewObjectArray(records.size(), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; i < records.size(); i++) {
+        jstring s = env->NewStringUTF(records[i].c_str());
+        env->SetObjectArrayElement(out, i, s);
+        env->DeleteLocalRef(s);
+    }
+    return out;
+}
+
+JNI(jboolean, saveState)(JNIEnv *env, jobject, jstring path) {
+    return ask([path = str(env, path)] {
+        std::vector<char> data(core.state_size());
+        if (data.empty() || !core.save_state(data.data(), data.size())) return false;
+        std::string temp = path + ".tmp";
+        FILE *f = fopen(temp.c_str(), "wb");
+        if (!f) return false;
+        bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
+        ok = fclose(f) == 0 && ok;
+        return ok && rename(temp.c_str(), path.c_str()) == 0;
+    });
+}
+
+JNI(jboolean, loadState)(JNIEnv *env, jobject, jstring path) {
+    return ask([path = str(env, path)] {
+        FILE *f = fopen(path.c_str(), "rb");
+        if (!f) return false;
+        std::vector<char> data;
+        char part[65536];
+        for (size_t n; (n = fread(part, 1, sizeof part, f)) > 0;) data.insert(data.end(), part, part + n);
+        fclose(f);
+        return !data.empty() && core.load_state(data.data(), data.size());
+    });
+}
+
+JNI(jint, diskCount)(JNIEnv *, jobject) {
+    auto count = std::make_shared<int>(0);
+    ask([count] { if (disks.get_num_images) *count = disks.get_num_images(); return true; });
+    return *count;
+}
+
+JNI(jint, diskIndex)(JNIEnv *, jobject) {
+    auto index = std::make_shared<int>(0);
+    ask([index] { if (disks.get_image_index) *index = disks.get_image_index(); return true; });
+    return *index;
+}
+
+JNI(jstring, diskLabel)(JNIEnv *env, jobject, jint index) {
+    auto label = std::make_shared<std::string>();
+    ask([label, index] {
+        char text[256] = "";
+        if (disks.get_image_label && disks.get_image_label(index, text, sizeof text)) *label = text;
+        return true;
+    });
+    return env->NewStringUTF(label->c_str());
+}
+
+JNI(jboolean, insertDisk)(JNIEnv *, jobject, jint index) {
+    return ask([index] {
+        return disks.set_eject_state && disks.set_eject_state(true) && disks.set_image_index(index) &&
+               disks.set_eject_state(false);
+    });
+}
+
+JNI(jstring, takeMessage)(JNIEnv *env, jobject) {
+    std::lock_guard<std::mutex> lock(option_mutex);
+    if (message.empty()) return nullptr;
+    jstring s = env->NewStringUTF(message.c_str());
+    message.clear();
+    return s;
+}
+
 JNI(jfloat, aspect)(JNIEnv *, jobject) { return aspect; }
 JNI(jboolean, isRunning)(JNIEnv *, jobject) { return running; }

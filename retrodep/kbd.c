@@ -63,3 +63,10 @@ void kbd_arch_init()
 void kbd_initialize_numpad_joykeys(int* joykeys)
 {
 }
+
+/* Used by the Android app, whose on-screen keyboards press keys by their
+   position in the emulated keyboard matrix. Row -3 is RESTORE. */
+void retro_key_matrix(int row, int col, int pressed)
+{
+   keyboard_set_keyarr_any(row, col, pressed);
+}

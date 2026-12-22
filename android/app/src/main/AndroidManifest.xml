@@ -15,7 +15,6 @@
         <activity
             android:name=".EmulatorActivity"
             android:process=":emu"
-            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density" />
     </application>
 </manifest>

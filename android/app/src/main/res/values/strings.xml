@@ -4,4 +4,26 @@
     <string name="keyboard">Keyboard</string>
     <string name="reset">Reset</string>
     <string name="machines">Machines</string>
+    <string name="joystick">Joystick</string>
+    <string name="menu">Menu</string>
+    <string name="open_file">Open a game file</string>
+    <string name="change_disk">Change disk</string>
+    <string name="save_state">Save state</string>
+    <string name="load_state">Load state</string>
+    <string name="state_saved">State saved</string>
+    <string name="state_failed">That did not work</string>
+    <string name="joystick_port">Joystick port: %1$s</string>
+    <string name="fast_forward">Fast forward</string>
+    <string name="normal_speed">Normal speed</string>
+    <string name="options">Options</string>
+    <string name="restore_defaults">Restore defaults</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="cannot_open">This file could not be opened</string>
+    <string name="stopped">The machine stopped</string>
+    <string name="keyboard_colour">Keyboard colour</string>
+    <string-array name="keyboard_colours">
+        <item>Brown (1982 C64)</item>
+        <item>Cream (C64C)</item>
+    </string-array>
 </resources>

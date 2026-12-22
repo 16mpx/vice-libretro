@@ -1,6 +1,7 @@
 package dev.c64hobby.emulator
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -27,8 +28,7 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 17f
                 setOnClickListener {
-                    startActivity(Intent(context, EmulatorActivity::class.java)
-                        .putExtra(EmulatorActivity.MACHINE, m.name))
+                    launch(Intent().putExtra(EmulatorActivity.MACHINE, m.name))
                 }
             }
             grid.addView(button, GridLayout.LayoutParams(
@@ -55,4 +55,19 @@ class MainActivity : Activity() {
             }
         })
     }
+
+    /** Starts a machine once the process of the previous one is gone. */
+    private fun launch(extras: Intent, triesLeft: Int = 40) {
+        val busy = getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
+            .any { it.processName.endsWith(":emu") }
+        if (busy && triesLeft > 0) window.decorView.postDelayed({ launch(extras, triesLeft - 1) }, 50)
+        else startActivityForResult(Intent(this, EmulatorActivity::class.java).putExtras(extras), RUN)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == RUN && resultCode == RESULT_OK && data != null) launch(data)
+    }
+
+    private companion object { const val RUN = 1 }
 }
