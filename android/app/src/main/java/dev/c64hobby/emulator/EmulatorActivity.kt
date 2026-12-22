@@ -41,6 +41,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var overlays: FrameLayout
     private lateinit var drawer: MenuDrawer
     private lateinit var diskButton: ImageButton
+    private var title: TextView? = null
     private lateinit var speedButton: ImageButton
     private val swapButtons = ArrayList<ImageButton>()
 
@@ -55,6 +56,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     /** Disks or tapes to swap between, and the one in the drive. */
     private val images = ArrayList<File>()
     private var inserted: File? = null
+        set(value) { field = value; showTitle() }
 
     private var overlay: Overlay? = null
     private var inFront = false
@@ -115,14 +117,15 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
 
         bar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(context).apply {
-                text = listOfNotNull(machine.title, game?.name).joinToString(" · ")
+            title = TextView(context).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.MIDDLE
                 textSize = 14f
                 setTextColor(Ui.MUTED)
                 setPadding(dp(16), 0, dp(16), 0)
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            showTitle()
+            addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addIcon(R.drawable.ic_folder, R.string.open_file) { openGame() }
             diskButton = addIcon(R.drawable.ic_disk, R.string.disks) { drawer.show(getString(R.string.disks), disksPage) }
             swapButtons += addIcon(R.drawable.ic_swap, R.string.next_disk) { nextDisk() }
@@ -169,6 +172,12 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsets.Type.systemBars())
         }
+    }
+
+    /** The machine, and the program or the disk in the drive. */
+    private fun showTitle() {
+        val file = game?.takeUnless { swappable(it) } ?: inserted
+        title?.text = listOfNotNull(machine.title, file?.name).joinToString(" · ")
     }
 
     private fun LinearLayout.addIcon(icon: Int, name: Int, action: () -> Unit): ImageButton {
