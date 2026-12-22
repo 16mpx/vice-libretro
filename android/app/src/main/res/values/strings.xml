@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">C64 Hobby Emulator</string>
+    <string name="app_name">C64Hobby</string>
     <string name="menu">Menu</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
@@ -82,6 +82,8 @@
     <string name="controllers">Controllers</string>
     <string name="no_controllers">None connected. Tap to pair one in Android\'s Bluetooth settings</string>
     <string name="controller_connected">Controller connected: %1$s</string>
+    <string name="eighty_columns">80-column picture. Reset, or press ESC and then X, to switch BASIC to it.</string>
+    <string name="forty_columns">40-column picture. Reset, or press ESC and then X, to switch BASIC to it.</string>
     <string name="keyboard_colour">Keyboard colour</string>
     <string-array name="keyboard_colours">
         <item>Brown (1982 C64)</item>

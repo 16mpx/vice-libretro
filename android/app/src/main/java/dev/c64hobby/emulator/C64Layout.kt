@@ -1,11 +1,11 @@
 package dev.c64hobby.emulator
 
 /** Keys of the C64. Symbols are 8x8 bitmaps from its character ROM, one byte per line. */
-object C64Layout {
+object C64Layout : KeyboardLayout {
     private fun k(label: String, row: Int, col: Int, width: Float = 1f, upper: String? = null,
         shift: Long? = null, cbm: Long? = null) = KeyDef(label, row, col, width, upper, shift, cbm)
 
-    val rows = listOf(
+    private val rows = listOf(
         listOf(
             k("←", 7, 1),
             k("1", 7, 0, upper = "!"),
@@ -76,7 +76,17 @@ object C64Layout {
             k("CRSR|⇠⇢", 0, 2),
         ),
     )
-    val offsets = floatArrayOf(0.25f, 0.25f, 0f, 0f)
-    val space = k("", 7, 4, 9f)
-    val functions = listOf(k("F1", 0, 4, 1.45f), k("F3", 0, 5, 1.45f), k("F5", 0, 6, 1.45f), k("F7", 0, 3, 1.45f))
+    /** The main block, the same on the C64 and the C128, with its rows moved like on the real machines. */
+    fun mainBlock(row: Int, gap: Float) = rows.flatMapIndexed { r, keys ->
+        KeyboardPlan.row(keys, if (r < 2) 0.25f else 0f, row + r, gap)
+    } + KeyboardPlan.Place(KeyDef("", 7, 4, 9f, kind = KeyDef.Kind.SPACE), 3f, row + 4, gap)
+
+    private fun function(label: String, col: Int) = KeyDef(label, 0, col, 1.45f, kind = KeyDef.Kind.FUNCTION)
+
+    override val landscape = KeyboardPlan(18.6f, 5,
+        mainBlock(0, 0f) + listOf(function("F1", 4), function("F3", 5), function("F5", 6), function("F7", 3))
+            .mapIndexed { r, key -> KeyboardPlan.Place(key, 16.55f, r) },
+        listOf(KeyboardPlan.Well(0f, 0, 18f, 4), KeyboardPlan.Well(3f, 4, 9f, 1)))
+    override val portrait = landscape
+    override val namesBothColours = false
 }

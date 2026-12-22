@@ -67,10 +67,14 @@ void kbd_initialize_numpad_joykeys(int* joykeys)
 }
 
 /* Used by the Android app, whose on-screen keyboards press keys by their
-   position in the emulated keyboard matrix. Row -3 is RESTORE. */
+   position in the emulated keyboard matrix. Row -3 is RESTORE. CAPS LOCK of the C128 is a switch: pressed
+   means down, whatever the key map has for it. */
 void retro_key_matrix(int row, int col, int pressed)
 {
-   keyboard_set_keyarr_any(row, col, pressed);
+   if (row == KBD_ROW_CAPSLOCK && col == KBD_COL_CAPSLOCK)
+      keyboard_custom_key_set(KBD_CUSTOM_CAPS, pressed);
+   else
+      keyboard_set_keyarr_any(row, col, pressed);
 }
 
 /* For the reset menu of the Android app: 1 soft, 2 hard, 3 cartridge freeze.

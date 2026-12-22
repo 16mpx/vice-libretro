@@ -124,7 +124,7 @@ static bool pix_bytes_initialized = false;
 unsigned short int retro_bmp[RETRO_BMP_SIZE] = {0};
 unsigned int retro_bmp_offset = 0;
 
-int8_t crop_id = -1;
+int8_t crop_id = CROP_NONE; /* must differ from crop_id_prev, or the first geometry changes are not reported */
 int8_t crop_id_prev = -1;
 uint8_t opt_crop_id = 0;
 uint8_t crop_mode_id = 0;

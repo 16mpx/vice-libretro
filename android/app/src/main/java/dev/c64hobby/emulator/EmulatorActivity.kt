@@ -229,10 +229,27 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun createKeyboard() {
-        val view = if (machine.hasC64Keyboard) C64Keyboard(this, keyboardStyle) else TestKeyboard(this)
-        keyboard = view
+        val view = when {
+            machine.hasC64Keyboard -> MachineKeyboard(this, C64Layout, keyboardStyle)
+            machine == Machine.C128 -> MachineKeyboard(this, C128Layout, KeyboardStyle.CREAM).apply {
+                onEightyColumns = ::setEightyColumns
+            }
+            else -> TestKeyboard(this)
+        }
+        keyboard = view as KeyboardPanel
         keyboardFrame.removeAllViews()
         keyboardFrame.addView(view)
+    }
+
+    /** The 40/80 key is the core's video output setting, so it stays as it was left, like the real key. */
+    private fun setEightyColumns(on: Boolean) {
+        Option.set(this, machine, VIDEO_OUTPUT, if (on) "VDC" else "VICII")
+        toast(getString(if (on) R.string.eighty_columns else R.string.forty_columns))
+    }
+
+    private fun showEightyColumns() {
+        if (machine == Machine.C128) (keyboard as? MachineKeyboard)?.eightyColumns =
+            Option.all().find { it.key == VIDEO_OUTPUT }?.current == "VDC"
     }
 
     private val keyboardStyle get() =
@@ -263,7 +280,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         if (menuOpen) {
             keyboard.releaseAll()
             joystick.release()
-        }
+        } else showEightyColumns()
         Host.setPaused(!inFront || menuOpen)
     }
 
@@ -610,7 +627,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, name)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/C64 Hobby Emulator")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/C64Hobby")
             }) ?: throw java.io.IOException("no media store")
             // Twice the size: phones and tablets smooth small pictures into a blur
             val large = Bitmap.createScaledBitmap(picture, picture.width * 2, picture.height * 2, false)
@@ -698,6 +715,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         private const val JIFFYDOS = "vice_jiffydos"
         private const val CARTRIDGE = "vice_cartridge"
         private const val PICTURE_TOP = "picture_top"
+        private const val VIDEO_OUTPUT = "vice_c128_video_output"
         private const val KEYBOARD_STYLE = "keyboard_style"
         private const val RECENTS = "recents"
         private const val JOYSTICK = "show_joystick"
