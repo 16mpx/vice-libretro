@@ -12,8 +12,23 @@ enum class Machine(val core: String, val title: String, val detail: String) {
     SCPU64("xscpu64", "C64 with SuperCPU", "C64 with a 20 MHz accelerator"),
     C64DTV("x64dtv", "C64DTV", "The C64 in a joystick");
 
-    /** These share the C64 keyboard. */
-    val hasC64Keyboard get() = this == C64 || this == C64FAST || this == SCPU64 || this == C64DTV
+    /** The machine's own keyboard. The others make do with [TestKeyboard] for now. */
+    val keyboard: KeyboardLayout? get() = when (this) {
+        C64, C64FAST, SCPU64, C64DTV -> C64Layout
+        C128 -> C128Layout
+        VIC20 -> Vic20Layout
+        else -> null
+    }
+
+    /** The looks its keyboard can have, the default first. */
+    val keyboardStyles get() = when (this) {
+        C128 -> listOf(KeyboardStyle.CREAM)
+        VIC20 -> listOf(KeyboardStyle.VIC_LATER, KeyboardStyle.VIC_EARLY)
+        else -> listOf(KeyboardStyle.BROWN, KeyboardStyle.CREAM)
+    }
+
+    /** Whether there is a choice of keyboards. */
+    val hasKeyboardChoice get() = keyboard != null && keyboardStyles.size > 1
 
     val hasJiffyDos get() = this == C64 || this == C64FAST || this == C128 || this == SCPU64
     val hasCartridges get() = this != PET && this != C64DTV

@@ -48,20 +48,31 @@ interface KeyboardLayout {
     val portrait: KeyboardPlan
     /** The number keys name both of their colours. */
     val namesBothColours: Boolean
+    /** C= with a number key gives a second set of colours. */
+    val hasCbmColours get() = true
 }
 
 /** What the activity needs from any on-screen keyboard. */
 interface KeyboardPanel { fun releaseAll() }
 
+/** The look of a keyboard. Wide is the lettering and the squarer key shape of the PET and the first VIC-20s. */
 enum class KeyboardStyle(
+    val title: Int,
     val case: Pair<String, String>, val well: String, val top: Pair<String, String>, val skirt: Pair<String, String>,
     val ink: String, val fnTop: Pair<String, String>, val fnSkirt: Pair<String, String>, val fnInk: String,
     val onTop: Pair<String, String>, val onSkirt: Pair<String, String>,
+    val wide: Boolean = false,
 ) {
-    BROWN("#cfc2a5" to "#b9ab8d", "#2a2320", "#5a4b41" to "#46392f", "#3a2e26" to "#271e18", "#f3ead6",
+    BROWN(R.string.style_brown, "#cfc2a5" to "#b9ab8d", "#2a2320", "#5a4b41" to "#46392f", "#3a2e26" to "#271e18", "#f3ead6",
         "#c9a878" to "#b08d5c", "#8f7046" to "#6d532f", "#2b2018", "#d9782d" to "#b85c18", "#8c4310" to "#65300b"),
-    CREAM("#e4dfd0" to "#cbc5b3", "#6d685c", "#f4efe0" to "#e2dcc9", "#cfc8b3" to "#aea78f", "#4b463c",
+    CREAM(R.string.style_cream, "#e4dfd0" to "#cbc5b3", "#6d685c", "#f4efe0" to "#e2dcc9", "#cfc8b3" to "#aea78f", "#4b463c",
         "#cfc9ba" to "#b9b2a1", "#a09a88" to "#837d6c", "#38342c", "#8fa9d8" to "#6f8cc2", "#546fa3" to "#3d5583"),
+    VIC_LATER(R.string.style_vic_later, "#f1ecdf" to "#ddd6c5", "#231d1a", "#54453b" to "#40332a",
+        "#352a23" to "#221a15", "#f6efe0", "#eda45a" to "#dc8436", "#b5672a" to "#874818", "#2f1c0c",
+        "#8fa9d8" to "#6f8cc2", "#546fa3" to "#3d5583"),
+    VIC_EARLY(R.string.style_vic_early, VIC_LATER.case, VIC_LATER.well, VIC_LATER.top, VIC_LATER.skirt,
+        VIC_LATER.ink, VIC_LATER.fnTop, VIC_LATER.fnSkirt, VIC_LATER.fnInk, VIC_LATER.onTop, VIC_LATER.onSkirt,
+        wide = true),
 }
 
 /**
@@ -106,9 +117,10 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
         color = Color.argb(26, 255, 255, 255)
     }
     private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val bold = Typeface.create("sans-serif", Typeface.BOLD)
+    private val wideFace = if (style.wide) resources.getFont(R.font.michroma) else null
     private val box = RectF()
 
     private fun down(key: KeyDef) = touches.containsValue(key) || key in latched
@@ -181,17 +193,18 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
         val function = key.kind == KeyDef.Kind.FUNCTION
         val space = key.kind == KeyDef.Kind.SPACE
         val ink = Color.parseColor(if (lit) "#ffffff" else if (function) style.fnInk else style.ink)
-        fillRect(canvas, x, y, right, bottom, unit * 0.09f,
+        fillRect(canvas, x, y, right, bottom, unit * (if (style.wide) 0.035f else 0.09f),
             if (lit) style.onSkirt else if (function) style.fnSkirt else style.skirt)
         // A pressed key sinks: its top moves down over the front
         val front = (keyHeight - 2 * gap) * (if (space) 0.2f else 0.26f)
         val sink = if (touches.containsValue(key)) front * 0.35f else 0f
         val inset = unit * 0.085f
+        val corner = unit * (if (style.wide) 0.045f else 0.12f)
         val faceTop = y + unit * 0.03f + sink
         val faceBottom = bottom - front + sink
-        fillRect(canvas, x + inset, faceTop, right - inset, faceBottom, unit * 0.12f,
+        fillRect(canvas, x + inset, faceTop, right - inset, faceBottom, corner,
             if (lit) style.onTop else if (function) style.fnTop else style.top)
-        canvas.drawRoundRect(x + inset, faceTop, right - inset, faceBottom, unit * 0.12f, unit * 0.12f, edge)
+        canvas.drawRoundRect(x + inset, faceTop, right - inset, faceBottom, corner, corner, edge)
         if (space) return
 
         val cx = (x + right) / 2
@@ -199,8 +212,13 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
         val v = minOf(1f, keyHeight / (unit * 0.92f))  // smaller legends on squeezed keyboards
         val frontY = (faceBottom + bottom) / 2
         fun write(s: String, tx: Float, ty: Float, size: Float, face: Typeface = medium, alpha: Float = 1f) {
-            text.typeface = face
-            text.textSize = size * unit * v
+            val wide = wideFace.takeIf { s[0] <= 'ÿ' }  // it has no arrows
+            text.typeface = wide ?: face
+            text.textSize = size * unit * v * (if (wide == null) 1f else if (s.length > 1) 0.74f else 0.84f)
+            // Its thin strokes need help on small legends
+            text.style = if (wide != null && size < 0.3f) Paint.Style.FILL_AND_STROKE else Paint.Style.FILL
+            text.strokeWidth = unit * v * 0.006f
+            text.letterSpacing = if (wide != null && size < 0.3f) 0.04f else 0f
             text.color = ink
             text.alpha = (255 * alpha).toInt()
             canvas.drawText(s, tx, ty + text.textSize * 0.36f, text)
@@ -264,7 +282,7 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
                 val symbol = if (mode == Mode.CBM) key.cbm else key.shift
                 when {
                     mode == Mode.CTRL && digit != null -> write(CTRL_COLORS[(digit + 9) % 10], cx, cy, 0.2f, bold)
-                    mode == Mode.CBM && digit in 1..8 -> write(CBM_COLORS[digit!! - 1], cx, cy, 0.22f, bold)
+                    mode == Mode.CBM && digit in 1..8 && layout.hasCbmColours -> write(CBM_COLORS[digit!! - 1], cx, cy, 0.22f, bold)
                     symbol != null -> drawSymbol(canvas, symbol, cx, cy, u * 0.4f, ink)
                     else -> write(key.upper ?: key.label, cx, cy, 0.42f)
                 }
@@ -336,7 +354,8 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
         return keys.minBy { distance(it) }.takeIf { distance(it) < unit * unit / 4 }
     }
 
-    private fun send(key: KeyDef, down: Boolean) = Host.matrixKey(key.row, key.col, down)
+    private fun send(key: KeyDef, down: Boolean) = 
+        Host.matrixKey(key.row, key.col, down, key in modifiers || key == lockKey)
 
     private fun press(id: Int, key: KeyDef) {
         if (touches.containsValue(key)) return

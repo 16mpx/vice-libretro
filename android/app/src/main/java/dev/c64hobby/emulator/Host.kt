@@ -15,7 +15,7 @@ object Host {
     /** [source] is a GLSL file as RetroArch uses them, or null for none. Says whether it works here. */
     external fun setFilter(source: String?, linear: Boolean): Boolean
     external fun key(code: Int, down: Boolean)
-    external fun matrixKey(row: Int, col: Int, down: Boolean)
+    external fun matrixKey(row: Int, col: Int, down: Boolean, modifier: Boolean)
     /** Starts the machine again, and the game in it. */
     external fun reset()
     /** 1 soft, 2 hard, 3 the freeze button of a cartridge. */

@@ -9,3 +9,5 @@
   `zfast_crt` by Greg Hogan (GPL 2 or later), `crt-easymode` by EasyMode (GPL), `crt-geom` by cgwg,
   Themaister and DOLLS (GPL 2 or later) and `xbr-lv2` by Hyllian (MIT). In `xbr-lv2` the global
   constants were made constant expressions, which OpenGL ES asks for.
+- The lettering of the early VIC-20 keyboard, `app/src/main/res/font/michroma.ttf`, is Michroma by
+  the Michroma Project Authors (SIL Open Font License 1.1).

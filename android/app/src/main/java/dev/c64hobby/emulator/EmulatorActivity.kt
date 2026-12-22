@@ -229,13 +229,9 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun createKeyboard() {
-        val view = when {
-            machine.hasC64Keyboard -> MachineKeyboard(this, C64Layout, keyboardStyle)
-            machine == Machine.C128 -> MachineKeyboard(this, C128Layout, KeyboardStyle.CREAM).apply {
-                onEightyColumns = ::setEightyColumns
-            }
-            else -> TestKeyboard(this)
-        }
+        val view = machine.keyboard?.let { layout ->
+            MachineKeyboard(this, layout, keyboardStyle).apply { onEightyColumns = ::setEightyColumns }
+        } ?: TestKeyboard(this)
         keyboard = view as KeyboardPanel
         keyboardFrame.removeAllViews()
         keyboardFrame.addView(view)
@@ -253,7 +249,11 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private val keyboardStyle get() =
-        KeyboardStyle.valueOf(settings.getString(KEYBOARD_STYLE, null) ?: KeyboardStyle.BROWN.name)
+        machine.keyboardStyles.run { find { it.name == settings.getString(keyboardStyleKey, null) } ?: first() }
+
+    /** The C64 and its relatives share one choice; the VIC-20 has its own. */
+    private val keyboardStyleKey get() =
+        if (machine == Machine.VIC20) "${KEYBOARD_STYLE}_${machine.name}" else KEYBOARD_STYLE
 
     // Screens over the machine
 
@@ -378,7 +378,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         }
         submenu(getString(R.string.joystick_style), R.drawable.ic_controls, page = stylePage)
         item(getString(R.string.move_joystick) + "…", R.drawable.ic_joystick) { moveJoystick() }
-        if (machine.hasC64Keyboard) submenu(getString(R.string.keyboard_colour), R.drawable.ic_keyboard, page = colourPage)
+        if (machine.hasKeyboardChoice) submenu(getString(R.string.keyboard_style), R.drawable.ic_keyboard, page = keyboardPage)
     }
 
     private val stylePage: Page = {
@@ -432,10 +432,10 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
 
     private fun positionName(top: Boolean) = getString(if (top) R.string.position_top else R.string.position_middle)
 
-    private val colourPage: Page = {
-        resources.getStringArray(R.array.keyboard_colours).forEachIndexed { i, name ->
-            choice(name, KeyboardStyle.entries[i] == keyboardStyle) {
-                settings.edit().putString(KEYBOARD_STYLE, KeyboardStyle.entries[i].name).apply()
+    private val keyboardPage: Page = {
+        for (style in machine.keyboardStyles) {
+            choice(getString(style.title), style == keyboardStyle) {
+                settings.edit().putString(keyboardStyleKey, style.name).apply()
                 keyboard.releaseAll()
                 createKeyboard()
                 refreshSettings()
@@ -549,10 +549,10 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.move_joystick), {
                 getString(R.string.move_detail)
             }) { moveJoystick() },
-        ) + if (!machine.hasC64Keyboard) emptyList() else listOf(
-            ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.keyboard_colour), {
-                resources.getStringArray(R.array.keyboard_colours)[keyboardStyle.ordinal]
-            }) { drawer.show(getString(R.string.keyboard_colour), colourPage) })
+        ) + if (!machine.hasKeyboardChoice) emptyList() else listOf(
+            ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.keyboard_style), {
+                getString(keyboardStyle.title)
+            }) { drawer.show(getString(R.string.keyboard_style), keyboardPage) })
         open(SettingsScreen(this, machine, extras, ::closeOverlay))
     }
 

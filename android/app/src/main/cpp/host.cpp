@@ -75,6 +75,7 @@ std::atomic<bool> drive_light{false};
 std::mutex key_mutex;
 std::deque<KeyEvent> key_queue;
 constexpr unsigned MATRIX = 0x1000;  // key codes from here on are matrix positions
+constexpr unsigned MODIFIER = 0x2000;  // set for SHIFT, CTRL, C= and ALT in the matrix
 std::unordered_map<unsigned, long> key_changed_at;
 long modifier_changed_at = 0;
 std::unordered_map<unsigned, bool> matrix_state;
@@ -256,14 +257,6 @@ void audio_sample(int16_t left, int16_t right) {
     audio_frame.push_back(right);
 }
 
-// SHIFT (left and right), CTRL and C= in the C64 key matrix, and ALT in the C128 rows
-bool is_matrix_modifier(unsigned code) {
-    if (code < MATRIX) return false;
-    int row = int(code >> 4 & 0xff) - 8, col = code & 0xf;
-    return (row == 1 && col == 7) || (row == 6 && col == 4) || (row == 7 && (col == 2 || col == 5)) ||
-        (row == 10 && col == 0);
-}
-
 void input_poll() {
     std::lock_guard<std::mutex> lock(key_mutex);
     while (!key_queue.empty()) {
@@ -271,7 +264,7 @@ void input_poll() {
         auto last = key_changed_at.find(e.code);
         if (last != key_changed_at.end() && frames - last->second < KEY_HOLD_FRAMES) break;
         // The machine must see a modifier change before the next key, or SHIFT leaks into it
-        bool modifier = is_matrix_modifier(e.code);
+        bool modifier = e.code & MODIFIER;
         if (e.code >= MATRIX && e.down && !modifier && frames - modifier_changed_at < MODIFIER_FRAMES) break;
         key_queue.pop_front();
         bool &state = e.code >= MATRIX ? matrix_state[e.code] : key_state[e.code];
@@ -534,9 +527,9 @@ JNI(void, key)(JNIEnv *, jobject, jint code, jboolean down) {
 
 // Presses a key by its place in the machine's keyboard matrix. Row -3 is RESTORE,
 // and on the C128 row -4 has the CAPS LOCK switch.
-JNI(void, matrixKey)(JNIEnv *, jobject, jint row, jint col, jboolean down) {
+JNI(void, matrixKey)(JNIEnv *, jobject, jint row, jint col, jboolean down, jboolean modifier) {
     std::lock_guard<std::mutex> lock(key_mutex);
-    key_queue.push_back({MATRIX | unsigned(row + 8) << 4 | unsigned(col), bool(down)});
+    key_queue.push_back({MATRIX | (modifier ? MODIFIER : 0) | unsigned(row + 8) << 4 | unsigned(col), bool(down)});
 }
 
 JNI(void, reset)(JNIEnv *, jobject) { post([] { core.reset(); }); }
