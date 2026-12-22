@@ -12,7 +12,10 @@ object Host {
     external fun setSurface(surface: Surface?)
     external fun key(code: Int, down: Boolean)
     external fun matrixKey(row: Int, col: Int, down: Boolean)
+    /** Starts the machine again, and the game in it. */
     external fun reset()
+    /** 1 soft, 2 hard, 3 the freeze button of a cartridge. */
+    external fun resetMachine(type: Int)
     /** [buttons] is a bit mask of [Pad] values, the sticks go from -32767 to 32767. */
     external fun setPad(buttons: Int, lx: Int, ly: Int, rx: Int, ry: Int)
     external fun setFastForward(value: Boolean)
@@ -21,10 +24,13 @@ object Host {
     external fun options(): Array<String>
     external fun saveState(path: String): Boolean
     external fun loadState(path: String): Boolean
-    external fun diskCount(): Int
-    external fun diskIndex(): Int
-    external fun diskLabel(index: Int): String
-    external fun insertDisk(index: Int): Boolean
+    /** Puts a disk or tape image in the drive while the machine runs. */
+    external fun insertImage(path: String): Boolean
+    external fun insertedImage(): String?
+    external fun eject(): Boolean
+    external fun driveLight(): Boolean
+    /** The latest picture as width, height and ARGB pixels. */
+    external fun picture(): IntArray?
     external fun takeMessage(): String?
     external fun aspect(): Float
     external fun isRunning(): Boolean

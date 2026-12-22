@@ -45,6 +45,7 @@ struct Core {
     decltype(&retro_set_input_state) set_state;
     decltype(&retro_set_controller_port_device) set_controller;
     void (*key_matrix)(int row, int col, int pressed);
+    void (*machine_reset)(int type);
     decltype(&retro_serialize_size) state_size;
     decltype(&retro_serialize) save_state;
     decltype(&retro_unserialize) load_state;
@@ -64,6 +65,9 @@ std::condition_variable pause_cv;
 std::mutex window_mutex;
 ANativeWindow *window = nullptr;
 int window_w = 0, window_h = 0;
+std::vector<uint32_t> last_frame;  // for screenshots, guarded by window_mutex like its size
+int last_w = 0, last_h = 0;
+std::atomic<bool> drive_light{false};
 
 std::mutex key_mutex;
 std::deque<KeyEvent> key_queue;
@@ -91,6 +95,8 @@ bool options_changed = false;
 retro_core_options_update_display_callback_t update_display = nullptr;
 
 retro_disk_control_ext_callback disks{};
+constexpr unsigned MAX_IMAGES = 20;  // DC_MAX_SIZE in the core
+std::unordered_map<std::string, unsigned> image_slots;  // images added while running
 std::string message;  // latest message from the core, guarded by option_mutex
 
 std::mutex task_mutex;
@@ -170,6 +176,11 @@ bool environment(unsigned cmd, void *data) {
             message = static_cast<retro_message *>(data)->msg;
             return true;
         }
+        case RETRO_ENVIRONMENT_GET_LED_INTERFACE:
+            static_cast<retro_led_interface *>(data)->set_led_state = [](int led, int state) {
+                if (led == 1) drive_light = state != 0;  // 0 is power, 2 is the tape
+            };
+            return true;
         case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
             return true;
         case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
@@ -221,6 +232,11 @@ bool environment(unsigned cmd, void *data) {
 void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (!data || !w || !h) return;
     std::lock_guard<std::mutex> lock(window_mutex);
+    last_frame.resize(size_t(w) * h);
+    last_w = int(w);
+    last_h = int(h);
+    for (unsigned y = 0; y < h; y++)
+        memcpy(&last_frame[size_t(y) * w], static_cast<const char *>(data) + y * pitch, size_t(w) * 4);
     if (!window) return;
     if (window_w != int(w) || window_h != int(h)) {
         ANativeWindow_setBuffersGeometry(window, w, h, WINDOW_FORMAT_RGBX_8888);
@@ -306,14 +322,23 @@ void run_tasks() {
     }
 }
 
-void post(std::function<void()> task) {
+bool have_tasks() {
     std::lock_guard<std::mutex> lock(task_mutex);
-    tasks.push_back(std::move(task));
+    return !tasks.empty();
+}
+
+void post(std::function<void()> task) {
+    {
+        std::lock_guard<std::mutex> lock(task_mutex);
+        tasks.push_back(std::move(task));
+    }
+    { std::lock_guard<std::mutex> lock(pause_mutex); }  // so that a paused loop can't miss it
+    pause_cv.notify_all();
 }
 
 // Runs a task between frames and waits for its answer.
 bool ask(std::function<bool()> task) {
-    if (!running || paused) return false;
+    if (!running) return false;
     auto done = std::make_shared<std::promise<bool>>();
     auto result = done->get_future();
     post([done, task = std::move(task)] { done->set_value(task()); });
@@ -389,8 +414,19 @@ void emu_loop() {
     while (running) {
         if (paused) {
             close_audio();
-            std::unique_lock<std::mutex> lock(pause_mutex);
-            pause_cv.wait(lock, [] { return !paused || !running; });
+            {
+                std::unique_lock<std::mutex> lock(pause_mutex);
+                pause_cv.wait(lock, [] { return !paused || !running || have_tasks(); });
+            }
+            // Menus stay open while the machine is paused, and what they change must still happen
+            if (running && paused && have_tasks()) {
+                run_tasks();
+                if (options_changed) {  // the core reads its options at the start of a frame
+                    core.run();
+                    frames++;
+                }
+                audio_frame.clear();
+            }
             next = clock::now();
             last_open = -1000;
             continue;
@@ -449,6 +485,7 @@ JNI(jboolean, start)(JNIEnv *env, jobject, jstring library, jstring system, jstr
               load(lib, core.set_state, "retro_set_input_state") &&
               load(lib, core.set_controller, "retro_set_controller_port_device") &&
               load(lib, core.key_matrix, "retro_key_matrix") &&
+              load(lib, core.machine_reset, "retro_machine_reset") &&
               load(lib, core.state_size, "retro_serialize_size") &&
               load(lib, core.save_state, "retro_serialize") &&
               load(lib, core.load_state, "retro_unserialize");
@@ -501,6 +538,9 @@ JNI(void, matrixKey)(JNIEnv *, jobject, jint row, jint col, jboolean down) {
 }
 
 JNI(void, reset)(JNIEnv *, jobject) { post([] { core.reset(); }); }
+
+// The core's own reset types: 1 soft, 2 hard, 3 the freeze button of a cartridge.
+JNI(void, resetMachine)(JNIEnv *, jobject, jint type) { post([type] { core.machine_reset(type); }); }
 
 JNI(void, setPad)(JNIEnv *, jobject, jint buttons, jint lx, jint ly, jint rx, jint ry) {
     pad_buttons = unsigned(buttons);
@@ -573,33 +613,64 @@ JNI(jboolean, loadState)(JNIEnv *env, jobject, jstring path) {
     });
 }
 
-JNI(jint, diskCount)(JNIEnv *, jobject) {
-    auto count = std::make_shared<int>(0);
-    ask([count] { if (disks.get_num_images) *count = disks.get_num_images(); return true; });
-    return *count;
+// Puts a disk or tape image in the drive, adding it to the core's list when it is new there.
+JNI(jboolean, insertImage)(JNIEnv *env, jobject, jstring path) {
+    return ask([path = str(env, path)] {
+        if (!disks.set_eject_state || !disks.get_image_path) return false;
+        unsigned count = disks.get_num_images(), index = 0;
+        char known[4096];
+        // The core may keep a converted copy under another path (NIB images), hence image_slots
+        auto slot = image_slots.find(path);
+        if (slot != image_slots.end()) index = slot->second;
+        else while (index < count && !(disks.get_image_path(index, known, sizeof known) && path == known)) index++;
+        disks.set_eject_state(true);
+        if (index >= count) {
+            if (count < MAX_IMAGES) {
+                if (!disks.add_image_index()) return false;
+                index = count++;
+            } else {  // the list is full: reuse its last place
+                index = count - 1;
+                for (auto it = image_slots.begin(); it != image_slots.end();)
+                    it = it->second == index ? image_slots.erase(it) : std::next(it);
+            }
+            retro_game_info info{};
+            info.path = path.c_str();
+            if (!disks.replace_image_index(index, &info) || disks.get_num_images() != count) return false;
+            image_slots[path] = index;
+        }
+        return disks.set_image_index(index) && disks.set_eject_state(false);
+    });
 }
 
-JNI(jint, diskIndex)(JNIEnv *, jobject) {
-    auto index = std::make_shared<int>(0);
-    ask([index] { if (disks.get_image_index) *index = disks.get_image_index(); return true; });
-    return *index;
+JNI(jboolean, eject)(JNIEnv *, jobject) {
+    return ask([] { return disks.set_eject_state && disks.set_eject_state(true); });
 }
 
-JNI(jstring, diskLabel)(JNIEnv *env, jobject, jint index) {
-    auto label = std::make_shared<std::string>();
-    ask([label, index] {
-        char text[256] = "";
-        if (disks.get_image_label && disks.get_image_label(index, text, sizeof text)) *label = text;
+// The path of the image in the drive, or null when the drive is empty.
+JNI(jstring, insertedImage)(JNIEnv *env, jobject) {
+    auto path = std::make_shared<std::string>();
+    ask([path] {
+        char text[4096] = "";
+        if (disks.get_eject_state && !disks.get_eject_state() && disks.get_image_path &&
+            disks.get_image_path(disks.get_image_index(), text, sizeof text)) *path = text;
         return true;
     });
-    return env->NewStringUTF(label->c_str());
+    return path->empty() ? nullptr : env->NewStringUTF(path->c_str());
 }
 
-JNI(jboolean, insertDisk)(JNIEnv *, jobject, jint index) {
-    return ask([index] {
-        return disks.set_eject_state && disks.set_eject_state(true) && disks.set_image_index(index) &&
-               disks.set_eject_state(false);
-    });
+JNI(jboolean, driveLight)(JNIEnv *, jobject) { return drive_light; }
+
+// The latest picture: width, height, then ARGB pixels. Null before the first frame.
+JNI(jintArray, picture)(JNIEnv *env, jobject) {
+    std::lock_guard<std::mutex> lock(window_mutex);
+    if (last_frame.empty()) return nullptr;
+    std::vector<jint> out(last_frame.size() + 2);
+    out[0] = last_w;
+    out[1] = last_h;
+    for (size_t i = 0; i < last_frame.size(); i++) out[i + 2] = jint(last_frame[i] | 0xff000000u);
+    jintArray array = env->NewIntArray(jsize(out.size()));
+    env->SetIntArrayRegion(array, 0, jsize(out.size()), out.data());
+    return array;
 }
 
 JNI(jstring, takeMessage)(JNIEnv *env, jobject) {

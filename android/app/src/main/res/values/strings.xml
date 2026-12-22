@@ -1,29 +1,113 @@
 <resources>
     <string name="app_name">C64 Hobby Emulator</string>
-    <string name="choose_machine">Choose a machine</string>
-    <string name="keyboard">Keyboard</string>
-    <string name="reset">Reset</string>
-    <string name="machines">Machines</string>
-    <string name="joystick">Joystick</string>
     <string name="menu">Menu</string>
-    <string name="open_file">Open a game file</string>
-    <string name="change_disk">Change disk</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+
+    <string name="open_file">Open file</string>
+    <string name="open_recent">Open recent…</string>
+    <string name="recent">Recent</string>
+    <string name="search">Search</string>
+    <string name="allow_access">Allow access</string>
+    <string name="access_needed">To show your games here, the app needs access to the files on this device. Tap the button, switch on \"Allow access to manage all files\", then come back.</string>
+    <string name="nothing_here">Nothing here that can be opened</string>
+    <string name="cannot_open">This file could not be opened</string>
+
+    <string name="disks">Disks</string>
+    <string name="no_disks">No disk or tape in use</string>
+    <string name="next_disk">Next disk</string>
+    <string name="insert_other">Insert another disk…</string>
+    <string name="inserted">In the drive: %1$s</string>
+    <string name="eject">Eject</string>
+    <string name="ejected">The drive is empty</string>
+
+    <string name="cartridge">Cartridge</string>
+    <string name="no_cartridge">None</string>
+    <string name="add_cartridge">Add a cartridge file…</string>
+    <string name="cartridge_note">The cartridge stays in while you use disks. Changing it resets the machine.</string>
+    <string name="freeze">Freeze button</string>
+    <string name="freeze_detail">For freezer cartridges</string>
+
+    <string name="machine">Machine</string>
+    <string name="states">States</string>
     <string name="save_state">Save state</string>
     <string name="load_state">Load state</string>
+    <string name="quick_save">Quick save</string>
+    <string name="quick_load">Quick load</string>
+    <string name="quick">Quick</string>
+    <string name="no_states">No saved states for this game yet</string>
+    <string name="delete_state_question">Delete this saved state?</string>
     <string name="state_saved">State saved</string>
     <string name="state_failed">That did not work</string>
-    <string name="joystick_port">Joystick port: %1$s</string>
+
+    <string name="reset">Reset</string>
+    <string name="restart_game">Restart the game</string>
+    <string name="restart_detail">Loads it again from the start</string>
+    <string name="soft_reset">Soft reset</string>
+    <string name="soft_detail">Keeps what is in memory</string>
+    <string name="hard_reset">Hard reset</string>
+    <string name="hard_detail">Like switching it off and on</string>
+
+    <string name="save_picture">Save a picture</string>
+    <string name="picture_saved">Saved in Pictures</string>
     <string name="fast_forward">Fast forward</string>
-    <string name="normal_speed">Normal speed</string>
-    <string name="options">Options</string>
-    <string name="restore_defaults">Restore defaults</string>
-    <string name="close">Close</string>
-    <string name="back">Back</string>
-    <string name="cannot_open">This file could not be opened</string>
-    <string name="stopped">The machine stopped</string>
+    <string name="fullscreen">Full screen</string>
+    <string name="leave_fullscreen">Leave full screen</string>
+
+    <string name="controls">Controls</string>
+    <string name="joystick">Joystick</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="show_joystick">Show joystick</string>
+    <string name="hide_joystick">Hide joystick</string>
+    <string name="show_keyboard">Show keyboard</string>
+    <string name="hide_keyboard">Hide keyboard</string>
+    <string name="joystick_port">Joystick port: %1$s</string>
+    <string name="joystick_port_detail">Tap to change it if a game does not react</string>
     <string name="keyboard_colour">Keyboard colour</string>
     <string-array name="keyboard_colours">
         <item>Brown (1982 C64)</item>
         <item>Cream (C64C)</item>
     </string-array>
+
+    <string name="settings">Settings</string>
+    <string name="tab_system">System</string>
+    <string name="tab_media">Media</string>
+    <string name="tab_display">Display</string>
+    <string name="tab_sound">Sound</string>
+    <string name="tab_controls">Controls</string>
+    <string name="all_settings">All settings</string>
+    <string name="restore_defaults">Restore defaults</string>
+    <string name="restore_detail">For this machine only</string>
+    <string name="restore_question">Set all settings of this machine back to their defaults?</string>
+    <string name="restore">Restore</string>
+
+    <string name="jiffydos">JiffyDOS</string>
+    <string name="jiffy_turn_on">Turn JiffyDOS on</string>
+    <string name="jiffy_turn_off">Turn JiffyDOS off</string>
+    <string name="jiffy_restarts">Restarts the machine</string>
+    <string name="jiffy_missing">Choose the ROM files marked \"needed\" first. Then JiffyDOS can be switched on here.</string>
+    <string name="jiffy_add_files">Choose the ROM files to use it</string>
+    <string name="jiffy_note">Add the 1541 drive ROM as well to get the fast loading. The machine leaves it off while a tape or cartridge game runs.</string>
+    <string name="jiffy_c64">C64 ROM</string>
+    <string name="jiffy_c128">C128 ROM</string>
+    <string name="jiffy_scpu">SuperCPU ROM 2.04</string>
+    <string name="jiffy_sx64">SX-64 ROM</string>
+    <string name="jiffy_1541">1541 drive ROM</string>
+    <string name="jiffy_1571">1571 drive ROM</string>
+    <string name="jiffy_1581">1581 drive ROM</string>
+    <string name="file_added">Added</string>
+    <string name="file_needed">Needed, tap to choose the file</string>
+    <string name="file_optional">Not added, the original ROM is used</string>
+    <string name="choose_rom">Choose the JiffyDOS %1$s</string>
+    <string name="wrong_size">This is not a %1$s: that file has to be %2$d kB</string>
+
+    <string name="game_stopped">That game made the machine stop, so it was started again</string>
+    <string name="started_safely">The machine could not start with your settings, so it runs with the defaults</string>
+    <string name="about">About</string>
+    <string name="quit">Quit</string>
+    <string name="about_text">Emulation by VICE, through its libretro version.\n\nMenu design and icons from Zedex by dimitriuz.\n\nBoth are free software under the GNU General Public License.</string>
 </resources>

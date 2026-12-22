@@ -280,12 +280,14 @@ int ui_init_finalize(void)
       int drive_type;
       resources_get_int("Drive8Type", &drive_type);
 
+      /* A drive without its JiffyDOS ROM keeps the original one. JiffyDOS works with
+       * those too, whereas a missing ROM hangs the drive. */
       snprintf(tmp_str, sizeof(tmp_str), "%s%c%s", retro_system_data_directory, ARCHDEP_DIR_SEP_CHR, "JiffyDOS_1541-II.bin");
-      log_resources_set_string("DosName1541ii", (const char*)tmp_str);
+      log_resources_set_string("DosName1541ii", util_file_exists(tmp_str) ? tmp_str : DRIVE_ROM1541II_NAME);
       snprintf(tmp_str, sizeof(tmp_str), "%s%c%s", retro_system_data_directory, ARCHDEP_DIR_SEP_CHR, "JiffyDOS_1571_repl310654.bin");
-      log_resources_set_string("DosName1571", (const char*)tmp_str);
+      log_resources_set_string("DosName1571", util_file_exists(tmp_str) ? tmp_str : DRIVE_ROM1571_NAME);
       snprintf(tmp_str, sizeof(tmp_str), "%s%c%s", retro_system_data_directory, ARCHDEP_DIR_SEP_CHR, "JiffyDOS_1581.bin");
-      log_resources_set_string("DosName1581", (const char*)tmp_str);
+      log_resources_set_string("DosName1581", util_file_exists(tmp_str) ? tmp_str : DRIVE_ROM1581_NAME);
 
 #if defined(__X64__) || defined(__X64SC__)
       switch (vice_opt.Model)

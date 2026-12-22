@@ -3,6 +3,8 @@
 #include "kbd.h"
 #include "joystick.h"
 #include "keyboard.h"
+#include "autostart.h"
+#include "machine.h"
 
 extern unsigned retro_key_event_state[RETROK_LAST];
 
@@ -69,4 +71,19 @@ void kbd_initialize_numpad_joykeys(int* joykeys)
 void retro_key_matrix(int row, int col, int pressed)
 {
    keyboard_set_keyarr_any(row, col, pressed);
+}
+
+/* For the reset menu of the Android app: 1 soft, 2 hard, 3 cartridge freeze.
+   The core's own soft reset starts a PRG again, which takes the disk out of the drive. */
+extern void emu_reset(int type);
+void retro_machine_reset(int type)
+{
+   if (type == 1)
+   {
+      autostart_reset();
+      keyboard_clear_keymatrix();
+      machine_trigger_reset(MACHINE_RESET_MODE_RESET_CPU);
+   }
+   else
+      emu_reset(type);
 }

@@ -15,5 +15,18 @@ enum class Machine(val core: String, val title: String, val detail: String) {
     /** These share the C64 keyboard. */
     val hasC64Keyboard get() = this == C64 || this == C64FAST || this == SCPU64 || this == C64DTV
 
+    val hasJiffyDos get() = this == C64 || this == C64FAST || this == C128 || this == SCPU64
+    val hasCartridges get() = this != PET && this != C64DTV
+
+    /** Uses C64 cartridges, which have to be CRT files. */
+    val hasC64Cartridges get() = this == C64 || this == C64FAST || this == C128 || this == SCPU64
+
+    /** The core's name for the machine, which is also the folder of its cartridges. */
+    val folder get() = when (this) {
+        C64, C64FAST -> "C64"
+        CBM2, CBM5X0 -> "CBM-II"
+        else -> name
+    }
+
     val library get() = "libvice_$core.so"
 }
