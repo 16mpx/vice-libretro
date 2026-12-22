@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "libretro.h"
+#include "screen.h"
 
 #define LOG(prio, ...) __android_log_print(prio, "vicehost", __VA_ARGS__)
 
@@ -55,18 +56,20 @@ struct KeyEvent { unsigned code; bool down; };
 
 std::thread emu;
 std::atomic<bool> running{false}, paused{false}, fast_forward{false};
-std::atomic<unsigned> pad_buttons{0};
-std::atomic<int> stick[4];  // left x, left y, right x, right y
+struct Pad {
+    std::atomic<unsigned> buttons{0};
+    std::atomic<int> stick[4];  // left x, left y, right x, right y
+} pads[2];
 std::atomic<float> aspect{4.0f / 3.0f};
 std::atomic<long> frames{0};
 std::mutex pause_mutex;
 std::condition_variable pause_cv;
 
-std::mutex window_mutex;
-ANativeWindow *window = nullptr;
-int window_w = 0, window_h = 0;
-std::vector<uint32_t> last_frame;  // for screenshots, guarded by window_mutex like its size
+std::mutex screen_mutex;  // guards the screen and the latest picture
+Screen screen;
+std::vector<uint32_t> last_frame;
 int last_w = 0, last_h = 0;
+std::chrono::steady_clock::time_point last_drawn;
 std::atomic<bool> drive_light{false};
 
 std::mutex key_mutex;
@@ -231,30 +234,16 @@ bool environment(unsigned cmd, void *data) {
 
 void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (!data || !w || !h) return;
-    std::lock_guard<std::mutex> lock(window_mutex);
+    std::lock_guard<std::mutex> lock(screen_mutex);
     last_frame.resize(size_t(w) * h);
     last_w = int(w);
     last_h = int(h);
     for (unsigned y = 0; y < h; y++)
         memcpy(&last_frame[size_t(y) * w], static_cast<const char *>(data) + y * pitch, size_t(w) * 4);
-    if (!window) return;
-    if (window_w != int(w) || window_h != int(h)) {
-        ANativeWindow_setBuffersGeometry(window, w, h, WINDOW_FORMAT_RGBX_8888);
-        window_w = w;
-        window_h = h;
-    }
-    ANativeWindow_Buffer out;
-    if (ANativeWindow_lock(window, &out, nullptr) != 0) return;
-    unsigned rows = std::min<unsigned>(h, out.height), cols = std::min<unsigned>(w, out.width);
-    for (unsigned y = 0; y < rows; y++) {
-        auto *src = reinterpret_cast<const uint32_t *>(static_cast<const uint8_t *>(data) + y * pitch);
-        auto *dst = static_cast<uint32_t *>(out.bits) + y * out.stride;
-        for (unsigned x = 0; x < cols; x++) {
-            uint32_t p = src[x];  // 0x00RRGGBB to bytes R,G,B,X
-            dst[x] = 0xff000000u | (p & 0xff) << 16 | (p & 0xff00) | ((p >> 16) & 0xff);
-        }
-    }
-    ANativeWindow_unlockAndPost(window);
+    auto now = std::chrono::steady_clock::now();
+    if (fast_forward && now - last_drawn < std::chrono::milliseconds(16)) return;  // more than anyone can see
+    last_drawn = now;
+    screen.draw(last_frame.data(), last_w, last_h);
 }
 
 size_t audio_batch(const int16_t *data, size_t count) {
@@ -299,11 +288,11 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
         case RETRO_DEVICE_KEYBOARD:
             return id < RETROK_LAST && key_state[id];
         case RETRO_DEVICE_JOYPAD:
-            if (port != 0) return 0;
-            if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(pad_buttons);
-            return id < 16 && (pad_buttons >> id & 1);
+            if (port > 1) return 0;
+            if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(pads[port].buttons);
+            return id < 16 && (pads[port].buttons >> id & 1);
         case RETRO_DEVICE_ANALOG:
-            return port == 0 && index < 2 && id < 2 ? int16_t(stick[index * 2 + id]) : 0;
+            return port < 2 && index < 2 && id < 2 ? int16_t(pads[port].stick[index * 2 + id]) : 0;
         default:
             return 0;
     }
@@ -519,10 +508,21 @@ JNI(void, setPaused)(JNIEnv *, jobject, jboolean value) {
 }
 
 JNI(void, setSurface)(JNIEnv *env, jobject, jobject surface) {
-    std::lock_guard<std::mutex> lock(window_mutex);
-    if (window) ANativeWindow_release(window);
-    window = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
-    window_w = window_h = 0;
+    std::lock_guard<std::mutex> lock(screen_mutex);
+    screen.set_window(surface ? ANativeWindow_fromSurface(env, surface) : nullptr);
+}
+
+// Shows the latest picture again, for when the machine is paused.
+JNI(void, redraw)(JNIEnv *, jobject) {
+    std::lock_guard<std::mutex> lock(screen_mutex);
+    if (last_frame.empty()) return;
+    // A window only takes on a new size with the second picture
+    for (int i = 0; i < 2; i++) screen.draw(last_frame.data(), last_w, last_h);
+}
+
+JNI(jboolean, setFilter)(JNIEnv *env, jobject, jstring source, jboolean linear) {
+    std::lock_guard<std::mutex> lock(screen_mutex);
+    return screen.set_filter(source ? str(env, source) : "", linear);
 }
 
 JNI(void, key)(JNIEnv *, jobject, jint code, jboolean down) {
@@ -542,12 +542,11 @@ JNI(void, reset)(JNIEnv *, jobject) { post([] { core.reset(); }); }
 // The core's own reset types: 1 soft, 2 hard, 3 the freeze button of a cartridge.
 JNI(void, resetMachine)(JNIEnv *, jobject, jint type) { post([type] { core.machine_reset(type); }); }
 
-JNI(void, setPad)(JNIEnv *, jobject, jint buttons, jint lx, jint ly, jint rx, jint ry) {
-    pad_buttons = unsigned(buttons);
-    stick[0] = lx;
-    stick[1] = ly;
-    stick[2] = rx;
-    stick[3] = ry;
+JNI(void, setPad)(JNIEnv *, jobject, jint player, jint buttons, jint lx, jint ly, jint rx, jint ry) {
+    if (player < 0 || player > 1) return;
+    pads[player].buttons = unsigned(buttons);
+    const int values[] = {lx, ly, rx, ry};
+    for (int i = 0; i < 4; i++) pads[player].stick[i] = values[i];
 }
 
 JNI(void, setFastForward)(JNIEnv *, jobject, jboolean value) { fast_forward = value; }
@@ -662,7 +661,7 @@ JNI(jboolean, driveLight)(JNIEnv *, jobject) { return drive_light; }
 
 // The latest picture: width, height, then ARGB pixels. Null before the first frame.
 JNI(jintArray, picture)(JNIEnv *env, jobject) {
-    std::lock_guard<std::mutex> lock(window_mutex);
+    std::lock_guard<std::mutex> lock(screen_mutex);
     if (last_frame.empty()) return nullptr;
     std::vector<jint> out(last_frame.size() + 2);
     out[0] = last_w;

@@ -19,7 +19,7 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
         private set
     var onChanged: () -> Unit = {}
 
-    private class Step(val title: String, val page: Page)
+    private class Step(val title: String, val page: Page, val dim: Boolean)
 
     private val unit = dp(8)
     private val trail = ArrayList<Step>()
@@ -43,9 +43,9 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
         addView(sheet, LayoutParams(dp(320), MATCH_PARENT, Gravity.END))
     }
 
-    /** Opens on a page, or goes on to it when already open. */
-    fun show(title: String, page: Page) {
-        trail += Step(title, page)
+    /** Opens on a page, or goes on to it when already open. Without [dim] the machine stays clear to see beside it. */
+    fun show(title: String, page: Page, dim: Boolean = true) {
+        trail += Step(title, page, dim)
         if (isOpen) return build(1)
         isOpen = true
         visibility = VISIBLE
@@ -88,6 +88,7 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
         val focused = findFocus() != null || direction == 0
         items.removeAllViews()
         val step = trail.last()
+        scrim.setBackgroundColor(if (step.dim) Ui.SCRIM else 0)
         if (trail.size > 1) row(context.getString(R.string.back), R.drawable.ic_chevron_left) { back() }
         if (step.title.isNotEmpty()) section(step.title)
         step.page(this)
@@ -132,9 +133,14 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
     fun submenu(title: String, icon: Int, detail: String? = null, page: Page) =
         row(title, icon, detail, leadsOn = true) { show(title.removeSuffix("…"), page) }
 
-    /** One of a set, ticked when it is the current one. */
-    fun choice(title: String, chosen: Boolean, detail: String? = null, remove: (() -> Unit)? = null, action: () -> Unit) =
-        row(title, R.drawable.ic_tick, detail, tint = if (chosen) Ui.ACTIVE else 0, remove = remove) { close(); action() }
+    /** One of a set, ticked when it is the current one. With [stay] the page stays open to try another. */
+    fun choice(title: String, chosen: Boolean, detail: String? = null, remove: (() -> Unit)? = null, stay: Boolean = false,
+               action: () -> Unit) =
+        row(title, R.drawable.ic_tick, detail, tint = if (chosen) Ui.ACTIVE else 0, remove = remove) {
+            if (!stay) close()
+            action()
+            if (stay) refresh()
+        }
 
     private fun row(title: String, icon: Int, detail: String? = null, leadsOn: Boolean = false, tint: Int = Ui.TEXT,
                     remove: (() -> Unit)? = null, action: () -> Unit) {

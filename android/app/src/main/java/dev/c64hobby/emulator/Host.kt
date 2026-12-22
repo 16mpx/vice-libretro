@@ -10,14 +10,18 @@ object Host {
     external fun stop()
     external fun setPaused(value: Boolean)
     external fun setSurface(surface: Surface?)
+    /** Shows the latest picture again, for when the machine is paused. */
+    external fun redraw()
+    /** [source] is a GLSL file as RetroArch uses them, or null for none. Says whether it works here. */
+    external fun setFilter(source: String?, linear: Boolean): Boolean
     external fun key(code: Int, down: Boolean)
     external fun matrixKey(row: Int, col: Int, down: Boolean)
     /** Starts the machine again, and the game in it. */
     external fun reset()
     /** 1 soft, 2 hard, 3 the freeze button of a cartridge. */
     external fun resetMachine(type: Int)
-    /** [buttons] is a bit mask of [Pad] values, the sticks go from -32767 to 32767. */
-    external fun setPad(buttons: Int, lx: Int, ly: Int, rx: Int, ry: Int)
+    /** [player] is 0 or 1, [buttons] is a bit mask of [Pad] values, the sticks go from -32767 to 32767. */
+    external fun setPad(player: Int, buttons: Int, lx: Int, ly: Int, rx: Int, ry: Int)
     external fun setFastForward(value: Boolean)
     external fun isFastForward(): Boolean
     external fun setOption(key: String, value: String)

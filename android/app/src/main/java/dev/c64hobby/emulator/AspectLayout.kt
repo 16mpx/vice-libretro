@@ -3,9 +3,12 @@ package dev.c64hobby.emulator
 import android.content.Context
 import android.widget.FrameLayout
 
-/** Centres its child at the largest size with the machine's aspect ratio. */
+/** Shows its child, centred or at the top, at the largest size with the machine's aspect ratio. */
 class AspectLayout(context: Context) : FrameLayout(context) {
     var aspect = 4f / 3f
+        set(value) { if (value != field) { field = value; requestLayout() } }
+
+    var atTop = false
         set(value) { if (value != field) { field = value; requestLayout() } }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -22,7 +25,7 @@ class AspectLayout(context: Context) : FrameLayout(context) {
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         for (i in 0 until childCount) getChildAt(i).run {
             val x = (right - left - measuredWidth) / 2
-            val y = (bottom - top - measuredHeight) / 2
+            val y = if (atTop) 0 else (bottom - top - measuredHeight) / 2
             layout(x, y, x + measuredWidth, y + measuredHeight)
         }
     }

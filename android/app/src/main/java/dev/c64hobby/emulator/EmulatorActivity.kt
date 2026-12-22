@@ -4,15 +4,19 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.hardware.input.InputManager
 import android.os.Bundle
 import android.os.Environment
 import android.os.Process
 import android.provider.MediaStore
+import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -49,6 +53,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var states: States
     private lateinit var roms: Roms
     private lateinit var content: Content
+    private lateinit var filters: Filters
     private val settings by lazy { getSharedPreferences("app", MODE_PRIVATE) }
 
     /** The game that was started, if any. */
@@ -75,6 +80,8 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         states = States(filesDir, machine, game)
         roms = Roms(system, machine)
         content = Content(this, machine)
+        filters = Filters(this)
+        filters.apply()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         buildViews()
@@ -83,6 +90,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             if (!intent.getBooleanExtra(SAFE, false)) Option.restore(this, machine)
             if (!Host.start(machine.library, system.path, saves.path, game?.path)) finish()
         }
+        getSystemService(InputManager::class.java).registerInputDeviceListener(controllers, null)
         if (intent.getBooleanExtra(PROBLEM, false)) toast(getString(
             if (intent.getBooleanExtra(SAFE, false)) R.string.started_safely else R.string.game_stopped))
         screen.post(object : Runnable {
@@ -208,9 +216,16 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         corner.showIf(fullscreen)
         keyboardFrame.showIf(!fullscreen && shown(KEYBOARD))
         joystick.showIf(shown(JOYSTICK))
+        screen.atTop = settings.getBoolean(PICTURE_TOP, false) &&
+            resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         swapButtons.forEach { it.showIf(images.size > 1) }
         speedButton.setImageDrawable(Ui.icon(this, R.drawable.ic_fast_forward,
             if (Host.isFastForward()) Ui.ACTIVE else Ui.TEXT))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        arrange()
     }
 
     private fun createKeyboard() {
@@ -344,8 +359,61 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             getString(R.string.joystick_port_detail)) {
             Option.set(this@EmulatorActivity, machine, port.key, if (port.current == "1") "2" else "1")
         }
+        submenu(getString(R.string.joystick_style), R.drawable.ic_controls, page = stylePage)
+        item(getString(R.string.move_joystick) + "…", R.drawable.ic_joystick) { moveJoystick() }
         if (machine.hasC64Keyboard) submenu(getString(R.string.keyboard_colour), R.drawable.ic_keyboard, page = colourPage)
     }
+
+    private val stylePage: Page = {
+        for (style in JoystickView.Style.entries) choice(styleName(style), style == joystick.style) {
+            joystick.style = style
+            refreshSettings()
+        }
+    }
+
+    private fun styleName(style: JoystickView.Style) = resources.getStringArray(R.array.joystick_styles)[style.ordinal]
+
+    private fun moveJoystick() {
+        show(JOYSTICK, true)
+        open(JoystickMover(this, joystick, ::closeOverlay))
+    }
+
+    private val filterPage: Page = {
+        for (filter in filters.all()) choice(filter.title, filter.id == filters.current, filter.detail, stay = true,
+            remove = if (!filter.added) null else ({ filters.remove(filter.id); drawer.refresh() })) {
+            if (!filters.choose(filter.id)) toast(getString(R.string.filter_failed))
+        }
+        rule()
+        item(getString(R.string.add_filter), R.drawable.ic_folder) {
+            browse(R.string.add_filter, { it.endsWith(".glsl", true) }) { pick ->
+                working({ filters.add(pick.name, content.bytes(pick, 1 shl 20)) }) { id ->
+                    closeOverlay()
+                    if (!filters.choose(id)) {
+                        filters.remove(id)
+                        toast(getString(R.string.filter_failed))
+                    }
+                    showFilters()
+                }
+            }
+        }
+        note(getString(R.string.filter_note))
+    }
+
+    /** The machine stays in view beside the list, to compare the filters. */
+    private fun showFilters() {
+        closeOverlay()
+        drawer.show(getString(R.string.filter), filterPage, dim = false)
+    }
+
+    private val positionPage: Page = {
+        val atTop = settings.getBoolean(PICTURE_TOP, false)
+        for (top in listOf(false, true)) choice(positionName(top), top == atTop) {
+            show(PICTURE_TOP, top)
+            refreshSettings()
+        }
+    }
+
+    private fun positionName(top: Boolean) = getString(if (top) R.string.position_top else R.string.position_middle)
 
     private val colourPage: Page = {
         resources.getStringArray(R.array.keyboard_colours).forEachIndexed { i, name ->
@@ -451,6 +519,19 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             ExtraSetting(CARTRIDGE, SettingsScreen.Tab.MEDIA, getString(R.string.cartridge), {
                 cartridge() ?: getString(R.string.no_cartridge)
             }) { drawer.show(getString(R.string.cartridge), cartridgePage) },
+            ExtraSetting(null, SettingsScreen.Tab.DISPLAY, getString(R.string.filter), { filters.title() }) { showFilters() },
+            ExtraSetting(null, SettingsScreen.Tab.DISPLAY, getString(R.string.position), {
+                positionName(settings.getBoolean(PICTURE_TOP, false))
+            }) { drawer.show(getString(R.string.position), positionPage) },
+            ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.controllers), {
+                Pad.connected().joinToString().ifEmpty { getString(R.string.no_controllers) }
+            }) { runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
+            ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.joystick_style), { styleName(joystick.style) }) {
+                drawer.show(getString(R.string.joystick_style), stylePage)
+            },
+            ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.move_joystick), {
+                getString(R.string.move_detail)
+            }) { moveJoystick() },
         ) + if (!machine.hasC64Keyboard) emptyList() else listOf(
             ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.keyboard_colour), {
                 resources.getStringArray(R.array.keyboard_colours)[keyboardStyle.ordinal]
@@ -549,6 +630,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         super.onResume()
         inFront = true
         (overlay as? FileBrowser)?.refresh()
+        refreshSettings()  // a controller may have been paired
         updatePause()
     }
 
@@ -562,6 +644,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         super.onDestroy()
+        getSystemService(InputManager::class.java).unregisterInputDeviceListener(controllers)
         if (isFinishing) {
             Host.stop()
             Process.killProcess(Process.myPid())
@@ -569,8 +652,21 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) = Host.setSurface(holder.surface)
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Host.redraw()
     override fun surfaceDestroyed(holder: SurfaceHolder) = Host.setSurface(null)
+
+    private val controllers = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(id: Int) {
+            val device = InputDevice.getDevice(id)
+            if (Pad.isController(device)) toast(getString(R.string.controller_connected, device!!.name))
+            refreshSettings()
+        }
+        override fun onInputDeviceRemoved(id: Int) {
+            Pad.forget(id)
+            refreshSettings()
+        }
+        override fun onInputDeviceChanged(id: Int) = Unit
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (menuOpen) {
@@ -601,6 +697,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         const val QUIT = RESULT_FIRST_USER
         private const val JIFFYDOS = "vice_jiffydos"
         private const val CARTRIDGE = "vice_cartridge"
+        private const val PICTURE_TOP = "picture_top"
         private const val KEYBOARD_STYLE = "keyboard_style"
         private const val RECENTS = "recents"
         private const val JOYSTICK = "show_joystick"

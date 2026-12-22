@@ -111,7 +111,7 @@ class SettingsScreen(private val activity: Activity, private val machine: Machin
 
     private fun addOption(option: Option) {
         fun set(value: String) { Option.set(activity, machine, option.key, value); later() }
-        if (option.values.map { it.first }.toSet() == setOf("disabled", "enabled")) {
+        if (option.isSwitch) {
             val on = option.current == "enabled"
             row(option.title, option.info.ifEmpty { null }, on) { set(if (on) "disabled" else "enabled") }
         } else row(option.title, option.currentLabel) {

@@ -67,6 +67,21 @@
     <string name="hide_keyboard">Hide keyboard</string>
     <string name="joystick_port">Joystick port: %1$s</string>
     <string name="joystick_port_detail">Tap to change it if a game does not react</string>
+    <string name="joystick_style">On-screen joystick style</string>
+    <string-array name="joystick_styles">
+        <item>Joystick</item>
+        <item>D-pad</item>
+    </string-array>
+    <string name="move_joystick">Move the on-screen joystick</string>
+    <string name="move_detail">Place and size, for portrait and landscape separately</string>
+    <string name="move_help">Drag the joystick and FIRE where you want them</string>
+    <string name="smaller">Smaller</string>
+    <string name="larger">Larger</string>
+    <string name="move_reset">Reset</string>
+    <string name="done">Done</string>
+    <string name="controllers">Controllers</string>
+    <string name="no_controllers">None connected. Tap to pair one in Android\'s Bluetooth settings</string>
+    <string name="controller_connected">Controller connected: %1$s</string>
     <string name="keyboard_colour">Keyboard colour</string>
     <string-array name="keyboard_colours">
         <item>Brown (1982 C64)</item>
@@ -84,6 +99,27 @@
     <string name="restore_detail">For this machine only</string>
     <string name="restore_question">Set all settings of this machine back to their defaults?</string>
     <string name="restore">Restore</string>
+
+    <string name="filter">Picture filter</string>
+    <string name="filter_sharp">Sharp pixels</string>
+    <string name="filter_sharp_detail">Clean and even</string>
+    <string name="filter_smooth">Smooth</string>
+    <string name="filter_smooth_detail">Soft pixels</string>
+    <string name="filter_tv">TV</string>
+    <string name="filter_tv_detail">Fine scanlines</string>
+    <string name="filter_tv_lines">TV, strong lines</string>
+    <string name="filter_tv_lines_detail">Scanlines and a colour mask</string>
+    <string name="filter_tv_curved">Curved TV</string>
+    <string name="filter_tv_curved_detail">An old tube with round glass</string>
+    <string name="filter_rounded">Rounded edges</string>
+    <string name="filter_rounded_detail">Redraws the steps as curves</string>
+    <string name="filter_added">Added by you</string>
+    <string name="add_filter">Add a filter file…</string>
+    <string name="filter_note">Single .glsl files from libretro\'s glsl-shaders collection work here.</string>
+    <string name="filter_failed">This filter does not work here</string>
+    <string name="position">Picture position in portrait</string>
+    <string name="position_middle">Middle</string>
+    <string name="position_top">Top</string>
 
     <string name="jiffydos">JiffyDOS</string>
     <string name="jiffy_turn_on">Turn JiffyDOS on</string>
@@ -109,5 +145,5 @@
     <string name="started_safely">The machine could not start with your settings, so it runs with the defaults</string>
     <string name="about">About</string>
     <string name="quit">Quit</string>
-    <string name="about_text">Emulation by VICE, through its libretro version.\n\nMenu design and icons from Zedex by dimitriuz.\n\nBoth are free software under the GNU General Public License.</string>
+    <string name="about_text">Emulation by VICE, through its libretro version.\n\nMenu design and icons from Zedex by dimitriuz.\n\nPicture filters from libretro\'s shader collection.\n\nVICE and Zedex are free software under the GNU General Public License.</string>
 </resources>
