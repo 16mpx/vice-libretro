@@ -27,6 +27,7 @@
 namespace {
 
 constexpr int KEY_HOLD_FRAMES = 3;  // the emulated machine needs time to see each key change
+constexpr int MODIFIER_FRAMES = 2;
 
 struct Core {
     decltype(&retro_init) init;
@@ -68,6 +69,7 @@ std::mutex key_mutex;
 std::deque<KeyEvent> key_queue;
 constexpr unsigned MATRIX = 0x1000;  // key codes from here on are matrix positions
 std::unordered_map<unsigned, long> key_changed_at;
+long modifier_changed_at = 0;
 std::unordered_map<unsigned, bool> matrix_state;
 retro_keyboard_event_t key_callback = nullptr;
 bool key_state[RETROK_LAST];
@@ -249,17 +251,28 @@ void audio_sample(int16_t left, int16_t right) {
     audio_frame.push_back(right);
 }
 
+// SHIFT (left and right), CTRL and C= in the C64 key matrix
+bool is_matrix_modifier(unsigned code) {
+    if (code < MATRIX) return false;
+    int row = int(code >> 4 & 0xff) - 8, col = code & 0xf;
+    return (row == 1 && col == 7) || (row == 6 && col == 4) || (row == 7 && (col == 2 || col == 5));
+}
+
 void input_poll() {
     std::lock_guard<std::mutex> lock(key_mutex);
     while (!key_queue.empty()) {
         KeyEvent e = key_queue.front();
         auto last = key_changed_at.find(e.code);
         if (last != key_changed_at.end() && frames - last->second < KEY_HOLD_FRAMES) break;
+        // The machine must see a modifier change before the next key, or SHIFT leaks into it
+        bool modifier = is_matrix_modifier(e.code);
+        if (e.code >= MATRIX && e.down && !modifier && frames - modifier_changed_at < MODIFIER_FRAMES) break;
         key_queue.pop_front();
         bool &state = e.code >= MATRIX ? matrix_state[e.code] : key_state[e.code];
         if (state == e.down) continue;
         state = e.down;
         key_changed_at[e.code] = frames;
+        if (modifier) modifier_changed_at = frames;
         if (e.code >= MATRIX) core.key_matrix(int(e.code >> 4 & 0xff) - 8, e.code & 0xf, e.down);
         else if (key_callback) key_callback(e.down, e.code, 0, 0);
     }
