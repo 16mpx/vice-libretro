@@ -1,0 +1,6 @@
+.gradle/
+build/
+.cores/
+.cxx/
+jniLibs/
+local.properties

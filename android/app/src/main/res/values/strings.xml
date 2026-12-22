@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">C64 Hobby Emulator</string>
+    <string name="choose_machine">Choose a machine</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="reset">Reset</string>
+    <string name="machines">Machines</string>
+</resources>
