@@ -53,6 +53,6 @@ object Vic20Layout : KeyboardLayout {
         KeyboardPlan(width, rows, places.map { KeyboardPlan.Place(convert(it.key), it.x, it.row) }, wells)
     }
     override val portrait = landscape
-    override val namesBothColours = false
-    override val hasCbmColours = false
+    override val styles = listOf(KeyboardStyle.VIC_LATER, KeyboardStyle.VIC_EARLY)
+    override val cbmColours = null
 }

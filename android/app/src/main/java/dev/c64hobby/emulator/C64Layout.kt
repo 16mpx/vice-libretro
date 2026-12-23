@@ -79,14 +79,14 @@ object C64Layout : KeyboardLayout {
     /** The main block, the same on the C64 and the C128, with its rows moved like on the real machines. */
     fun mainBlock(row: Int, gap: Float) = rows.flatMapIndexed { r, keys ->
         KeyboardPlan.row(keys, if (r < 2) 0.25f else 0f, row + r, gap)
-    } + KeyboardPlan.Place(KeyDef("", 7, 4, 9f, kind = KeyDef.Kind.SPACE), 3f, row + 4, gap)
+    } + KeyboardPlan.Place(KeyDef("", 7, 4, 9f, kind = KeyDef.Kind.SPACE), 3f, row + 4f, gap)
 
     private fun function(label: String, col: Int) = KeyDef(label, 0, col, 1.45f, kind = KeyDef.Kind.FUNCTION)
 
-    override val landscape = KeyboardPlan(18.6f, 5,
+    override val landscape = KeyboardPlan(18.6f, 5f,
         mainBlock(0, 0f) + listOf(function("F1", 4), function("F3", 5), function("F5", 6), function("F7", 3))
-            .mapIndexed { r, key -> KeyboardPlan.Place(key, 16.55f, r) },
+            .mapIndexed { r, key -> KeyboardPlan.Place(key, 16.55f, r.toFloat()) },
         listOf(KeyboardPlan.Well(0f, 0, 18f, 4), KeyboardPlan.Well(3f, 4, 9f, 1)))
     override val portrait = landscape
-    override val namesBothColours = false
+    override val styles = listOf(KeyboardStyle.BROWN, KeyboardStyle.CREAM)
 }

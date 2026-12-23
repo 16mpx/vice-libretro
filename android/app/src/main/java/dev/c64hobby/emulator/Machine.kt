@@ -12,23 +12,27 @@ enum class Machine(val core: String, val title: String, val detail: String) {
     SCPU64("xscpu64", "C64 with SuperCPU", "C64 with a 20 MHz accelerator"),
     C64DTV("x64dtv", "C64DTV", "The C64 in a joystick");
 
-    /** The machine's own keyboard. The others make do with [TestKeyboard] for now. */
-    val keyboard: KeyboardLayout? get() = when (this) {
+    /** The keyboard of a model, as the core's options name it. Without a model, the core's default one. */
+    fun keyboard(model: String?): KeyboardLayout = when (this) {
         C64, C64FAST, SCPU64, C64DTV -> C64Layout
         C128 -> C128Layout
         VIC20 -> Vic20Layout
+        PLUS4 -> if (model?.startsWith("C16") == true) C16Layout else Plus4Layout
+        PET -> when (model) {
+            "2001" -> Pet2001Layout
+            "3008", "3016", "3032", "4016", "4032" -> PetGraphicsLayout
+            else -> PetBusinessLayout
+        }
+        CBM2 -> Cbm2Layout.BUSINESS
+        CBM5X0 -> Cbm2Layout.COLOUR
+    }
+
+    /** The core option that picks the model, on machines where the keyboard depends on it. */
+    val modelOption get() = when (this) {
+        PLUS4 -> "vice_plus4_model"
+        PET -> "vice_pet_model"
         else -> null
     }
-
-    /** The looks its keyboard can have, the default first. */
-    val keyboardStyles get() = when (this) {
-        C128 -> listOf(KeyboardStyle.CREAM)
-        VIC20 -> listOf(KeyboardStyle.VIC_LATER, KeyboardStyle.VIC_EARLY)
-        else -> listOf(KeyboardStyle.BROWN, KeyboardStyle.CREAM)
-    }
-
-    /** Whether there is a choice of keyboards. */
-    val hasKeyboardChoice get() = keyboard != null && keyboardStyles.size > 1
 
     val hasJiffyDos get() = this == C64 || this == C64FAST || this == C128 || this == SCPU64
     val hasCartridges get() = this != PET && this != C64DTV

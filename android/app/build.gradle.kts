@@ -16,8 +16,8 @@ android {
         applicationId = "dev.c64hobby.emulator"
         minSdk = 30
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.7"
         ndk { abiFilters += abis }
     }
     externalNativeBuild { ndkBuild { path = file("src/main/cpp/Android.mk") } }

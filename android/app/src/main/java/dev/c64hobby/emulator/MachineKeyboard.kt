@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -15,8 +16,13 @@ import android.view.MotionEvent
 import android.view.View
 
 class KeyDef(val label: String, val row: Int, val col: Int, val width: Float = 1f, val upper: String? = null,
-             val shift: Long? = null, val cbm: Long? = null, val kind: Kind = Kind.MAIN) {
-    enum class Kind { MAIN, FUNCTION, PAD, SPACE }
+             val shift: Long? = null, val cbm: Long? = null, val kind: Kind = Kind.MAIN,
+             /** Words on the front, for what CTRL gives. */
+             val front: String? = null,
+             /** The symbol CTRL gives, like [shift]. */
+             val ctrl: Long? = null) {
+    /** An ARROW is a cursor key that has the shape of one. */
+    enum class Kind { MAIN, FUNCTION, PAD, SPACE, ARROW }
 
     val rect = RectF()
 }
@@ -25,8 +31,8 @@ class KeyDef(val label: String, val row: Int, val col: Int, val width: Float = 1
  * Where the keys are. Across, everything is measured in key widths. Down, it is measured in key heights,
  * plus a gap in key widths for rows that stand apart.
  */
-class KeyboardPlan(val width: Float, val rows: Int, val places: List<Place>, val wells: List<Well>) {
-    class Place(val key: KeyDef, val x: Float, val row: Int, val gap: Float = 0f, val tall: Int = 1)
+class KeyboardPlan(val width: Float, val rows: Float, val places: List<Place>, val wells: List<Well>) {
+    class Place(val key: KeyDef, val x: Float, val row: Float, val gap: Float = 0f, val tall: Int = 1)
     /** The dark recess around a group of keys. */
     class Well(val x: Float, val row: Int, val width: Float, val tall: Int, val gap: Float = 0f)
 
@@ -37,7 +43,7 @@ class KeyboardPlan(val width: Float, val rows: Int, val places: List<Place>, val
         /** Places a row of keys side by side. */
         fun row(keys: List<KeyDef>, x: Float, row: Int, gap: Float = 0f): List<Place> {
             var at = x
-            return keys.map { Place(it, at, row, gap).also { _ -> at += it.width } }
+            return keys.map { Place(it, at, row.toFloat(), gap).also { _ -> at += it.width } }
         }
     }
 }
@@ -46,14 +52,31 @@ class KeyboardPlan(val width: Float, val rows: Int, val places: List<Place>, val
 interface KeyboardLayout {
     val landscape: KeyboardPlan
     val portrait: KeyboardPlan
+    /** The looks it can have, the default first. */
+    val styles: List<KeyboardStyle>
+    /** CTRL gives colours with the number keys. */
+    val hasColours get() = true
     /** The number keys name both of their colours. */
-    val namesBothColours: Boolean
-    /** C= with a number key gives a second set of colours. */
-    val hasCbmColours get() = true
+    val namesBothColours get() = false
+    /** The colour of a key's top, if it's not that of the others. */
+    fun tone(key: KeyDef): KeyTone? = null
+    /** C= changes what other keys give. */
+    val cbmIsModifier get() = true
+    /** The colours that C= gives with the keys 1 to 8, if it does. */
+    val cbmColours: List<String>? get() = C64_CBM_COLOURS
+
+    companion object {
+        private val C64_CBM_COLOURS = listOf("ORNG", "BRN", "L RED", "GRY 1", "GRY 2", "L GRN", "L BLU", "GRY 3")
+    }
 }
 
-/** What the activity needs from any on-screen keyboard. */
-interface KeyboardPanel { fun releaseAll() }
+/** Colours that some keys have in place of those of the style, on their top only. */
+enum class KeyTone(val top: Pair<String, String>, val ink: String) {
+    RED("#c23a38" to "#a92a2b", "#fff6ee"),
+    BLUE("#2f97cf" to "#1f7fb8", "#f4fbff"),
+    IVORY("#fbf6e6" to "#ece5cf", "#1e1e22"),
+    WHITE("#f7fafc" to "#dfe6ec", "#1e1e22"),
+}
 
 /** The look of a keyboard. Wide is the lettering and the squarer key shape of the PET and the first VIC-20s. */
 enum class KeyboardStyle(
@@ -62,6 +85,8 @@ enum class KeyboardStyle(
     val ink: String, val fnTop: Pair<String, String>, val fnSkirt: Pair<String, String>, val fnInk: String,
     val onTop: Pair<String, String>, val onSkirt: Pair<String, String>,
     val wide: Boolean = false,
+    /** The space bar has the colour of the function keys. */
+    val fnSpace: Boolean = false,
 ) {
     BROWN(R.string.style_brown, "#cfc2a5" to "#b9ab8d", "#2a2320", "#5a4b41" to "#46392f", "#3a2e26" to "#271e18", "#f3ead6",
         "#c9a878" to "#b08d5c", "#8f7046" to "#6d532f", "#2b2018", "#d9782d" to "#b85c18", "#8c4310" to "#65300b"),
@@ -73,6 +98,24 @@ enum class KeyboardStyle(
     VIC_EARLY(R.string.style_vic_early, VIC_LATER.case, VIC_LATER.well, VIC_LATER.top, VIC_LATER.skirt,
         VIC_LATER.ink, VIC_LATER.fnTop, VIC_LATER.fnSkirt, VIC_LATER.fnInk, VIC_LATER.onTop, VIC_LATER.onSkirt,
         wide = true),
+    PLUS4(R.string.style_plus4, "#56555a" to "#3d3c41", "#1d1d20", "#f4f2ec" to "#dfdcd4", "#c9c6be" to "#a29f97",
+        "#36363a", "#c3c3c6" to "#a5a5a9", "#85858b" to "#606066", "#26262a", "#8fa9d8" to "#6f8cc2",
+        "#546fa3" to "#3d5583"),
+    C16(R.string.style_c16, "#454448" to "#2f2e32", "#17171a", "#dddcda" to "#c5c4c2", "#adacab" to "#878686",
+        "#36363a", "#a9a9ad" to "#8d8d92", "#6f6f75" to "#4f4f55", "#26262a", "#8fa9d8" to "#6f8cc2",
+        "#546fa3" to "#3d5583"),
+    PET_2001(R.string.style_pet_2001, "#dcdad5" to "#c4c2bc", "#1b1b1c", "#c9c8d6" to "#b7b5c6",
+        "#f3edd9" to "#cfc7ae", "#1e1e22", "#c9c8d6" to "#b7b5c6", "#f3edd9" to "#cfc7ae", "#1e1e22",
+        "#d9782d" to "#b85c18", "#8c4310" to "#65300b", wide = true),
+    PET_GRAPHICS(R.string.style_pet_graphics, "#dcdad5" to "#c4c2bc", "#0c0c0d", "#3a3a3d" to "#29292b",
+        "#222224" to "#131314", "#f1eee6", "#3a3a3d" to "#29292b", "#222224" to "#131314", "#f1eee6",
+        "#8fa9d8" to "#6f8cc2", "#546fa3" to "#3d5583", wide = true),
+    PET_BUSINESS(R.string.style_pet_business, PET_GRAPHICS.case, PET_GRAPHICS.well, PET_GRAPHICS.top,
+        PET_GRAPHICS.skirt, PET_GRAPHICS.ink, PET_GRAPHICS.fnTop, PET_GRAPHICS.fnSkirt, PET_GRAPHICS.fnInk,
+        PET_GRAPHICS.onTop, PET_GRAPHICS.onSkirt, wide = true),
+    CBM2(R.string.style_cbm2, "#ebe5d5" to "#d6cfbb", "#4d4738", "#f0e8d0" to "#e2d8bb", "#d8cdae" to "#b8ab88",
+        "#2e2a22", "#b9ac8c" to "#a6997a", "#8c8064" to "#6d634a", "#26221a", "#8fa9d8" to "#6f8cc2",
+        "#546fa3" to "#3d5583", fnSpace = true),
 }
 
 /**
@@ -80,7 +123,7 @@ enum class KeyboardStyle(
  * or tap them and they stay down for the next key. The keys always show what they will type.
  */
 class MachineKeyboard(context: Context, private val layout: KeyboardLayout, private val style: KeyboardStyle) :
-    View(context), KeyboardPanel {
+    View(context) {
     private enum class Mode { NORMAL, SHIFT, CBM, CTRL }
 
     /** The C128's 40/80 DISPLAY key: whether it is down, and what to do when it is pressed. */
@@ -91,13 +134,13 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
     private var plan = layout.portrait
     private val keys get() = plan.places.map { it.key }
     private val allKeys = (layout.landscape.places + layout.portrait.places).map { it.key }.distinct()
-    private val cbmKey = allKeys.first { it.label == "C=" }
-    private val ctrlKey = allKeys.first { it.label == "CTRL" }
-    private val lockKey = allKeys.first { it.label == "SHIFT|LOCK" }
+    private val cbmKey = allKeys.find { it.label == "C=" && layout.cbmIsModifier }
+    private val ctrlKeys = allKeys.filter { it.label == "CTRL" }
+    private val lockKey = allKeys.find { it.label == "SHIFT|LOCK" }
     private val capsKey = allKeys.find { it.label == "CAPS|LOCK" }
     private val columnsKey = allKeys.find { it.label == "40/80|DISPLAY" }
     private val shiftKeys = allKeys.filter { it.label == "SHIFT" }
-    private val modifiers = shiftKeys + cbmKey + ctrlKey + allKeys.filter { it.label == "ALT" }
+    private val modifiers = shiftKeys + listOfNotNull(cbmKey) + ctrlKeys + allKeys.filter { it.label == "ALT" }
 
     private val touches = HashMap<Int, KeyDef>()
     private val latched = HashSet<KeyDef>()   // tapped, waiting for the next key
@@ -105,6 +148,12 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
     private val toUnlatch = HashSet<KeyDef>() // tapped a second time
     private var locked = false
     private var caps = false
+    private var graphics = true                // SHIFT gives symbols
+
+    /** On the CBM-II these keys switch SHIFT to symbols, and with SHIFT back to capitals. */
+    private val graphicsKeys = allKeys.filter { it.label == "NORM|GRAPH" }
+
+    init { if (graphicsKeys.isNotEmpty()) graphics = false }
 
     private var unit = 1f
     private var keyHeight = 1f
@@ -122,12 +171,18 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
     private val bold = Typeface.create("sans-serif", Typeface.BOLD)
     private val wideFace = if (style.wide) resources.getFont(R.font.michroma) else null
     private val box = RectF()
+    private val path = Path()
+    private val turn = Matrix()
+    private val rounded = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL_AND_STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
 
     private fun down(key: KeyDef) = touches.containsValue(key) || key in latched
 
     private val mode get() = when {
-        down(cbmKey) -> Mode.CBM
-        down(ctrlKey) -> Mode.CTRL
+        cbmKey != null && down(cbmKey) -> Mode.CBM
+        ctrlKeys.any { down(it) } -> Mode.CTRL
         locked || shiftKeys.any { down(it) } -> Mode.SHIFT
         else -> Mode.NORMAL
     }
@@ -178,6 +233,7 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
     }
 
     private fun drawKey(canvas: Canvas, key: KeyDef, mode: Mode) {
+        if (key.kind == KeyDef.Kind.ARROW) return drawArrow(canvas, key)
         val gap = unit * 0.035f
         val x = key.rect.left + gap
         val y = key.rect.top + gap
@@ -190,9 +246,10 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
             columnsKey -> eightyColumns
             else -> false
         }
-        val function = key.kind == KeyDef.Kind.FUNCTION
         val space = key.kind == KeyDef.Kind.SPACE
-        val ink = Color.parseColor(if (lit) "#ffffff" else if (function) style.fnInk else style.ink)
+        val function = key.kind == KeyDef.Kind.FUNCTION || space && style.fnSpace
+        val tone = layout.tone(key)
+        val ink = Color.parseColor(if (lit) "#ffffff" else if (function) style.fnInk else tone?.ink ?: style.ink)
         fillRect(canvas, x, y, right, bottom, unit * (if (style.wide) 0.035f else 0.09f),
             if (lit) style.onSkirt else if (function) style.fnSkirt else style.skirt)
         // A pressed key sinks: its top moves down over the front
@@ -203,7 +260,7 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
         val faceTop = y + unit * 0.03f + sink
         val faceBottom = bottom - front + sink
         fillRect(canvas, x + inset, faceTop, right - inset, faceBottom, corner,
-            if (lit) style.onTop else if (function) style.fnTop else style.top)
+            if (lit) style.onTop else if (function) style.fnTop else tone?.top ?: style.top)
         canvas.drawRoundRect(x + inset, faceTop, right - inset, faceBottom, corner, corner, edge)
         if (space) return
 
@@ -221,6 +278,9 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
             text.letterSpacing = if (wide != null && size < 0.3f) 0.04f else 0f
             text.color = ink
             text.alpha = (255 * alpha).toInt()
+            val room = right - x - unit * 0.24f
+            val length = text.measureText(s)
+            if (length > room) text.textSize *= room / length
             canvas.drawText(s, tx, ty + text.textSize * 0.36f, text)
         }
         val u = unit * v
@@ -228,11 +288,16 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
         val shifted = mode == Mode.SHIFT
         val parts = key.label.split('|')
         when {
-            key == cbmKey -> drawLogo(canvas, cx, cy, u * 0.17f, ink)
+            key.label == "C=" -> drawLogo(canvas, cx, cy, u * 0.17f, ink)
             key.label.matches(FUNCTION_KEY) -> {
                 val n = key.label[1].digitToInt()
                 write("f${if (shifted) n + 1 else n}", cx, cy, 0.32f)
                 onFront("f${if (shifted) n else n + 1}", 0.16f)
+            }
+            key.label.matches(FUNCTION_PAIR) -> {
+                val name = parts[if (shifted) 1 else 0]
+                if (name.length > 3) write(name, cx, cy, 0.26f, bold) else write(name, cx, cy, 0.32f)
+                onFront(parts[if (shifted) 0 else 1], 0.16f)
             }
             parts[0] == "CRSR" -> {
                 write("CRSR", cx, cy - u * 0.15f, 0.17f, bold)
@@ -251,44 +316,85 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
                 write(parts[0], cx, cy - u * 0.13f, size, bold)
                 write(parts[1], cx, cy + u * 0.13f, size, bold)
             }
+            // Down the key, like RETURN on the first PET
+            style.wide && key.label.length > 1 && key.rect.height() > key.rect.width() * 1.5f ->
+                key.label.forEachIndexed { i, c ->
+                    write(c.toString(), cx, cy + (i - (key.label.length - 1) / 2f) * u * 0.22f, 0.2f, bold)
+                }
+            key.label[0] in CURSOR -> write(key.label, cx, cy, 0.32f)
             key.label.length > 1 -> write(key.label, cx, cy, when {
                 key.kind == KeyDef.Kind.PAD -> 0.19f
                 key.label.length > 5 -> 0.215f
                 else -> 0.235f
             }, bold)
             function -> write(key.label, cx, cy, 0.32f)
-            key.kind == KeyDef.Kind.PAD -> write(key.label, cx, cy, 0.42f)
-            mode == Mode.NORMAL || mode == Mode.CTRL && !key.label[0].isDigit() -> {
+            key.kind == KeyDef.Kind.PAD -> {
+                if (mode == Mode.CTRL && key.ctrl != null) drawSymbol(canvas, key.ctrl, cx, cy, u * 0.4f, ink)
+                else write(key.label, cx, cy, 0.42f)
+                if (key.front != null) onFront(key.front, 0.135f)
+                else if (key.ctrl != null && sink == 0f) drawSymbol(canvas, key.ctrl, cx, frontY, u * 0.17f, ink)
+            }
+            mode == Mode.CTRL && key.ctrl != null -> {
+                drawSymbol(canvas, key.ctrl, cx, cy, u * 0.4f, ink)
+                onFront(key.label)
+            }
+            mode == Mode.NORMAL || mode == Mode.CTRL && !(key.label[0].isDigit() && layout.hasColours) -> {
                 if (key.upper != null) {
                     write(key.label, cx, cy + u * 0.13f, 0.33f)
-                    write(key.upper, cx, cy - u * 0.19f, 0.26f)
+                    // Squeezed keys have less room above
+                    if (v < 1f) write(key.upper, cx, cy - u * 0.17f, 0.24f) else write(key.upper, cx, cy - u * 0.19f, 0.26f)
                 } else write(key.label, cx, cy, 0.42f)
-                if (key.label[0].isDigit()) {
+                if (key.label[0].isDigit() && layout.hasColours) {
                     val n = (key.label[0].digitToInt() + 9) % 10
-                    if (layout.namesBothColours && n < 8)
-                        onFront("${CTRL_COLORS[n]} ${CBM_COLORS[n].replace(" ", "")}", 0.122f)
+                    val second = layout.cbmColours?.getOrNull(n)
+                    if (layout.namesBothColours && second != null)
+                        onFront("${CTRL_COLORS[n]} ${second.replace(" ", "")}", 0.122f)
                     else onFront(CTRL_COLORS[n], 0.135f)
                 }
+                else if (key.front != null) onFront(key.front, 0.122f)
                 else if (sink == 0f) {
                     val s = u * 0.17f
                     if (key.shift != null && key.cbm != null && key.shift != key.cbm) {
                         drawSymbol(canvas, key.cbm, cx - u * 0.175f, frontY, s, ink)
                         drawSymbol(canvas, key.shift, cx + u * 0.175f, frontY, s, ink)
                     } else if (key.shift != null) drawSymbol(canvas, key.shift, cx, frontY, s, ink)
+                    else (key.cbm ?: key.ctrl)?.let { drawSymbol(canvas, it, cx, frontY, s, ink) }
                 }
             }
             else -> {
                 val digit = key.label[0].digitToIntOrNull()
-                val symbol = if (mode == Mode.CBM) key.cbm else key.shift
+                val symbol = if (mode == Mode.CBM) key.cbm else key.shift.takeIf { graphics }
+                val second = if (mode == Mode.CBM && digit != null) layout.cbmColours?.getOrNull(digit - 1) else null
                 when {
                     mode == Mode.CTRL && digit != null -> write(CTRL_COLORS[(digit + 9) % 10], cx, cy, 0.2f, bold)
-                    mode == Mode.CBM && digit in 1..8 && layout.hasCbmColours -> write(CBM_COLORS[digit!! - 1], cx, cy, 0.22f, bold)
+                    second != null -> write(second, cx, cy, if (second.length > 5) 0.185f else 0.22f, bold)
                     symbol != null -> drawSymbol(canvas, symbol, cx, cy, u * 0.4f, ink)
                     else -> write(key.upper ?: key.label, cx, cy, 0.42f)
                 }
                 onFront(key.label)
             }
         }
+    }
+
+    /** A cursor key: an arrow standing on another one, like the other keys' tops on their skirts. */
+    private fun drawArrow(canvas: Canvas, key: KeyDef) {
+        val size = minOf(unit, keyHeight / 0.92f)
+        fun arrow(scale: Float, dy: Float, colors: Pair<String, String>) {
+            val half = 0.45f * size * scale
+            path.rewind()
+            ARROW.forEachIndexed { i, (x, y) ->
+                if (i == 0) path.moveTo(x * size * scale, y * size * scale) else path.lineTo(x * size * scale, y * size * scale)
+            }
+            path.close()
+            turn.setRotate(CURSOR.indexOf(key.label) * 90f)
+            turn.postTranslate(key.rect.centerX(), key.rect.centerY() + dy * size)
+            path.transform(turn)
+            rounded.shader = gradient(colors, key.rect.centerY() - half, key.rect.centerY() + half)
+            rounded.strokeWidth = size * 0.1f
+            canvas.drawPath(path, rounded)
+        }
+        arrow(0.96f, 0.035f, style.fnSkirt)
+        arrow(0.72f, if (touches.containsValue(key)) 0.03f else -0.02f, style.fnTop)
     }
 
     private fun drawSymbol(canvas: Canvas, bits: Long, cx: Float, cy: Float, size: Float, ink: Int) {
@@ -376,6 +482,7 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
             }
             in modifiers -> if (latched.remove(key)) toUnlatch += key else send(key, true)
             else -> {
+                if (key in graphicsKeys) graphics = mode != Mode.SHIFT
                 used += touches.values.filter { it in modifiers }
                 send(key, true)
             }
@@ -399,15 +506,21 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
         }
     }
 
-    /** SHIFT LOCK holds the left SHIFT down on a C64, so that one stays while locked. */
+    /**
+     * Lets a modifier go, unless another key with the same wiring still holds it: SHIFT LOCK is the left SHIFT on
+     * a C64, and the Plus/4 has two of SHIFT and CTRL that it can't tell apart.
+     */
     private fun lift(key: KeyDef) {
-        if (!(locked && key.row == lockKey.row && key.col == lockKey.col)) send(key, false)
+        val held = allKeys.any {
+            it !== key && it.row == key.row && it.col == key.col && (down(it) || it === lockKey && locked)
+        }
+        if (!held) send(key, false)
     }
 
-    override fun releaseAll() {
+    fun releaseAll() {
         locked = false
         // CAPS LOCK and 40/80 are switches that stay where they are
-        (touches.values + latched + lockKey).filter { it != capsKey && it != columnsKey }.forEach { send(it, false) }
+        (touches.values + latched + listOfNotNull(lockKey)).filter { it != capsKey && it != columnsKey }.forEach { send(it, false) }
         touches.clear()
         latched.clear()
         used.clear()
@@ -416,8 +529,11 @@ class MachineKeyboard(context: Context, private val layout: KeyboardLayout, priv
     }
 
     private companion object {
+        const val CURSOR = "▲▶▼◀"  // each a quarter turn from the one before
         val FUNCTION_KEY = Regex("F[1-8]")
+        /** Function keys that name what they give without and with SHIFT. */
+        val FUNCTION_PAIR = Regex("([fF]\\d+|HELP)\\|[fF]\\d+")
+        val ARROW = listOf(-0.40f to 0.40f, -0.40f to -0.06f, 0f to -0.44f, 0.40f to -0.06f, 0.40f to 0.40f)
         val CTRL_COLORS = listOf("BLK", "WHT", "RED", "CYN", "PUR", "GRN", "BLU", "YEL", "RVS ON", "RVS OFF")
-        val CBM_COLORS = listOf("ORNG", "BRN", "L RED", "GRY 1", "GRY 2", "L GRN", "L BLU", "GRY 3")
     }
 }

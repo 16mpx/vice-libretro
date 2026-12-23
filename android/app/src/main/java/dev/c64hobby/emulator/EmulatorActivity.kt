@@ -40,7 +40,8 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var bar: LinearLayout
     private lateinit var corner: LinearLayout
     private lateinit var keyboardFrame: FrameLayout
-    private lateinit var keyboard: KeyboardPanel
+    private lateinit var keyboard: MachineKeyboard
+    private lateinit var keyboardLayout: KeyboardLayout
     private lateinit var joystick: JoystickView
     private lateinit var overlays: FrameLayout
     private lateinit var drawer: MenuDrawer
@@ -104,6 +105,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
                     diskButton.setImageDrawable(Ui.icon(this@EmulatorActivity, R.drawable.ic_disk,
                         if (lightOn) Ui.ACTIVE else Ui.TEXT))
                 }
+                followModel()
                 screen.postDelayed(this, 200)
             }
         })
@@ -229,12 +231,20 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun createKeyboard() {
-        val view = machine.keyboard?.let { layout ->
-            MachineKeyboard(this, layout, keyboardStyle).apply { onEightyColumns = ::setEightyColumns }
-        } ?: TestKeyboard(this)
-        keyboard = view as KeyboardPanel
+        keyboardLayout = modelKeyboard()
+        keyboard = MachineKeyboard(this, keyboardLayout, keyboardStyle).apply { onEightyColumns = ::setEightyColumns }
         keyboardFrame.removeAllViews()
-        keyboardFrame.addView(view)
+        keyboardFrame.addView(keyboard)
+    }
+
+    private fun modelKeyboard() =
+        machine.keyboard(machine.modelOption?.let { key -> Option.all().find { it.key == key }?.current })
+
+    /** Another model of the machine can have another keyboard. */
+    private fun followModel() {
+        if (modelKeyboard() == keyboardLayout) return
+        keyboard.releaseAll()
+        createKeyboard()
     }
 
     /** The 40/80 key is the core's video output setting, so it stays as it was left, like the real key. */
@@ -244,12 +254,12 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun showEightyColumns() {
-        if (machine == Machine.C128) (keyboard as? MachineKeyboard)?.eightyColumns =
+        if (machine == Machine.C128) keyboard.eightyColumns =
             Option.all().find { it.key == VIDEO_OUTPUT }?.current == "VDC"
     }
 
     private val keyboardStyle get() =
-        machine.keyboardStyles.run { find { it.name == settings.getString(keyboardStyleKey, null) } ?: first() }
+        keyboardLayout.styles.run { find { it.name == settings.getString(keyboardStyleKey, null) } ?: first() }
 
     /** The C64 and its relatives share one choice; the VIC-20 has its own. */
     private val keyboardStyleKey get() =
@@ -378,7 +388,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         }
         submenu(getString(R.string.joystick_style), R.drawable.ic_controls, page = stylePage)
         item(getString(R.string.move_joystick) + "…", R.drawable.ic_joystick) { moveJoystick() }
-        if (machine.hasKeyboardChoice) submenu(getString(R.string.keyboard_style), R.drawable.ic_keyboard, page = keyboardPage)
+        if (keyboardLayout.styles.size > 1) submenu(getString(R.string.keyboard_style), R.drawable.ic_keyboard, page = keyboardPage)
     }
 
     private val stylePage: Page = {
@@ -433,7 +443,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private fun positionName(top: Boolean) = getString(if (top) R.string.position_top else R.string.position_middle)
 
     private val keyboardPage: Page = {
-        for (style in machine.keyboardStyles) {
+        for (style in keyboardLayout.styles) {
             choice(getString(style.title), style == keyboardStyle) {
                 settings.edit().putString(keyboardStyleKey, style.name).apply()
                 keyboard.releaseAll()
@@ -549,7 +559,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.move_joystick), {
                 getString(R.string.move_detail)
             }) { moveJoystick() },
-        ) + if (!machine.hasKeyboardChoice) emptyList() else listOf(
+        ) + if (keyboardLayout.styles.size == 1) emptyList() else listOf(
             ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.keyboard_style), {
                 getString(keyboardStyle.title)
             }) { drawer.show(getString(R.string.keyboard_style), keyboardPage) })

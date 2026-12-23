@@ -32,14 +32,15 @@ object C128Layout : KeyboardLayout {
         listOf(pad("1", 8, 7), pad("2", 8, 4), pad("3", 9, 7)),
         listOf(pad("0", 10, 1, 2f), pad(".", 10, 2)),
     ).flatMapIndexed { r, keys -> KeyboardPlan.row(keys, PAD, r + 1, GAP) } +
-        Place(pad("ENTER", 9, 4), PAD + 3, 3, GAP, tall = 2)
+        Place(pad("ENTER", 9, 4), PAD + 3, 3f, GAP, tall = 2)
 
     private val groups = listOf(0.25f, 6.25f, 12.25f, PAD)
 
-    override val landscape = KeyboardPlan(21.2f, 6,
+    override val landscape = KeyboardPlan(21.2f, 6f,
         topRow.flatMapIndexed { i, keys -> KeyboardPlan.row(keys, groups[i], 0) } + main + numberPad,
         groups.map { Well(it, 0, 4f, 1) } + mainWells + Well(PAD, 1, 4f, 4, GAP))
-    override val portrait = KeyboardPlan(16.85f, 6, KeyboardPlan.row(topRow.flatten(), 0.25f, 0) + main,
+    override val portrait = KeyboardPlan(16.85f, 6f, KeyboardPlan.row(topRow.flatten(), 0.25f, 0) + main,
         listOf(Well(0f, 0, 16.25f, 1)) + mainWells)
+    override val styles = listOf(KeyboardStyle.CREAM)
     override val namesBothColours = true
 }

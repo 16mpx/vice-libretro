@@ -89,6 +89,12 @@
     <string name="style_cream">Cream (C64C)</string>
     <string name="style_vic_later">Rounded keys (later VIC-20)</string>
     <string name="style_vic_early">Square keys (early VIC-20)</string>
+    <string name="style_plus4">Plus/4</string>
+    <string name="style_c16">C16</string>
+    <string name="style_pet_2001">PET 2001</string>
+    <string name="style_pet_graphics">PET graphics keyboard</string>
+    <string name="style_pet_business">PET business keyboard</string>
+    <string name="style_cbm2">CBM-II</string>
 
     <string name="settings">Settings</string>
     <string name="tab_system">System</string>
