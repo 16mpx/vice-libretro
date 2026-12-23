@@ -1,194 +1,442 @@
-#ifndef _yy_defines_h_
-#define _yy_defines_h_
+/* A Bison parser, made by GNU Bison 3.8.2.  */
 
-#define H_NUMBER 257
-#define D_NUMBER 258
-#define O_NUMBER 259
-#define B_NUMBER 260
-#define CONVERT_OP 261
-#define B_DATA 262
-#define H_RANGE_GUESS 263
-#define D_NUMBER_GUESS 264
-#define O_NUMBER_GUESS 265
-#define B_NUMBER_GUESS 266
-#define BAD_CMD 267
-#define MEM_OP 268
-#define IF 269
-#define MEM_COMP 270
-#define MEM_DISK8 271
-#define MEM_DISK9 272
-#define MEM_DISK10 273
-#define MEM_DISK11 274
-#define EQUALS 275
-#define TRAIL 276
-#define CMD_SEP 277
-#define LABEL_ASGN_COMMENT 278
-#define CMD_LOG 279
-#define CMD_LOGNAME 280
-#define CMD_SIDEFX 281
-#define CMD_DUMMY 282
-#define CMD_RETURN 283
-#define CMD_BLOCK_READ 284
-#define CMD_BLOCK_WRITE 285
-#define CMD_UP 286
-#define CMD_DOWN 287
-#define CMD_LOAD 288
-#define CMD_BASICLOAD 289
-#define CMD_SAVE 290
-#define CMD_VERIFY 291
-#define CMD_BVERIFY 292
-#define CMD_IGNORE 293
-#define CMD_HUNT 294
-#define CMD_FILL 295
-#define CMD_MOVE 296
-#define CMD_GOTO 297
-#define CMD_REGISTERS 298
-#define CMD_READSPACE 299
-#define CMD_WRITESPACE 300
-#define CMD_RADIX 301
-#define CMD_MEM_DISPLAY 302
-#define CMD_BREAK 303
-#define CMD_TRACE 304
-#define CMD_IO 305
-#define CMD_BRMON 306
-#define CMD_COMPARE 307
-#define CMD_DUMP 308
-#define CMD_UNDUMP 309
-#define CMD_EXIT 310
-#define CMD_DELETE 311
-#define CMD_CONDITION 312
-#define CMD_COMMAND 313
-#define CMD_ASSEMBLE 314
-#define CMD_DISASSEMBLE 315
-#define CMD_NEXT 316
-#define CMD_STEP 317
-#define CMD_PRINT 318
-#define CMD_DEVICE 319
-#define CMD_HELP 320
-#define CMD_WATCH 321
-#define CMD_DISK 322
-#define CMD_QUIT 323
-#define CMD_CHDIR 324
-#define CMD_BANK 325
-#define CMD_LOAD_LABELS 326
-#define CMD_SAVE_LABELS 327
-#define CMD_ADD_LABEL 328
-#define CMD_DEL_LABEL 329
-#define CMD_SHOW_LABELS 330
-#define CMD_CLEAR_LABELS 331
-#define CMD_RECORD 332
-#define CMD_MON_STOP 333
-#define CMD_PLAYBACK 334
-#define CMD_CHAR_DISPLAY 335
-#define CMD_SPRITE_DISPLAY 336
-#define CMD_TEXT_DISPLAY 337
-#define CMD_SCREENCODE_DISPLAY 338
-#define CMD_ENTER_DATA 339
-#define CMD_ENTER_BIN_DATA 340
-#define CMD_KEYBUF 341
-#define CMD_BLOAD 342
-#define CMD_BSAVE 343
-#define CMD_SCREEN 344
-#define CMD_UNTIL 345
-#define CMD_CPU 346
-#define CMD_YYDEBUG 347
-#define CMD_BACKTRACE 348
-#define CMD_SCREENSHOT 349
-#define CMD_PWD 350
-#define CMD_DIR 351
-#define CMD_MKDIR 352
-#define CMD_RMDIR 353
-#define CMD_RESOURCE_GET 354
-#define CMD_RESOURCE_SET 355
-#define CMD_LOAD_RESOURCES 356
-#define CMD_SAVE_RESOURCES 357
-#define CMD_ATTACH 358
-#define CMD_DETACH 359
-#define CMD_MON_RESET 360
-#define CMD_TAPECTRL 361
-#define CMD_TAPEOFFS 362
-#define CMD_CARTFREEZE 363
-#define CMD_UPDB 364
-#define CMD_JPDB 365
-#define CMD_CPUHISTORY 366
-#define CMD_MEMMAPZAP 367
-#define CMD_MEMMAPSHOW 368
-#define CMD_MEMMAPSAVE 369
-#define CMD_COMMENT 370
-#define CMD_LIST 371
-#define CMD_STOPWATCH 372
-#define RESET 373
-#define CMD_EXPORT 374
-#define CMD_AUTOSTART 375
-#define CMD_AUTOLOAD 376
-#define CMD_MAINCPU_TRACE 377
-#define CMD_WARP 378
-#define CMD_PROFILE 379
-#define FLAT 380
-#define GRAPH 381
-#define FUNC 382
-#define DEPTH 383
-#define DISASS 384
-#define PROFILE_CONTEXT 385
-#define CLEAR 386
-#define CMD_LABEL_ASGN 387
-#define L_PAREN 388
-#define R_PAREN 389
-#define ARG_IMMEDIATE 390
-#define REG_A 391
-#define REG_X 392
-#define REG_Y 393
-#define COMMA 394
-#define INST_SEP 395
-#define L_BRACKET 396
-#define R_BRACKET 397
-#define LESS_THAN 398
-#define REG_U 399
-#define REG_S 400
-#define REG_PC 401
-#define REG_PCR 402
-#define REG_B 403
-#define REG_C 404
-#define REG_D 405
-#define REG_E 406
-#define REG_H 407
-#define REG_L 408
-#define REG_AF 409
-#define REG_BC 410
-#define REG_DE 411
-#define REG_HL 412
-#define REG_IX 413
-#define REG_IY 414
-#define REG_SP 415
-#define REG_IXH 416
-#define REG_IXL 417
-#define REG_IYH 418
-#define REG_IYL 419
-#define PLUS 420
-#define MINUS 421
-#define STRING 422
-#define FILENAME 423
-#define R_O_L 424
-#define R_O_L_Q 425
-#define OPCODE 426
-#define LABEL 427
-#define BANKNAME 428
-#define CPUTYPE 429
-#define MON_REGISTER 430
-#define COND_OP 431
-#define RADIX_TYPE 432
-#define INPUT_SPEC 433
-#define CMD_CHECKPT_ON 434
-#define CMD_CHECKPT_OFF 435
-#define TOGGLE 436
-#define MASK 437
-#ifdef YYSTYPE
-#undef  YYSTYPE_IS_DECLARED
-#define YYSTYPE_IS_DECLARED 1
+/* Bison interface for Yacc-like parsers in C
+
+   Copyright (C) 1984, 1989-1990, 2000-2015, 2018-2021 Free Software Foundation,
+   Inc.
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.  */
+
+/* As a special exception, you may create a larger work that contains
+   part or all of the Bison parser skeleton and distribute that work
+   under terms of your choice, so long as that work isn't itself a
+   parser generator using the skeleton or a modified version thereof
+   as a parser skeleton.  Alternatively, if you modify or redistribute
+   the parser skeleton itself, you may (at your option) remove this
+   special exception, which will cause the skeleton and the resulting
+   Bison output files to be licensed under the GNU General Public
+   License without this special exception.
+
+   This special exception was added by the Free Software Foundation in
+   version 2.2 of Bison.  */
+
+/* DO NOT RELY ON FEATURES THAT ARE NOT DOCUMENTED in the manual,
+   especially those whose name start with YY_ or yy_.  They are
+   private implementation details that can be changed or removed.  */
+
+#ifndef YY_YY_MON_PARSE_H_INCLUDED
+# define YY_YY_MON_PARSE_H_INCLUDED
+/* Debug traces.  */
+#ifndef YYDEBUG
+# define YYDEBUG 0
 #endif
-#ifndef YYSTYPE_IS_DECLARED
-#define YYSTYPE_IS_DECLARED 1
-typedef union YYSTYPE {
+#if YYDEBUG
+extern int yydebug;
+#endif
+
+/* Token kinds.  */
+#ifndef YYTOKENTYPE
+# define YYTOKENTYPE
+  enum yytokentype
+  {
+    YYEMPTY = -2,
+    YYEOF = 0,                     /* "end of file"  */
+    YYerror = 256,                 /* error  */
+    YYUNDEF = 257,                 /* "invalid token"  */
+    H_NUMBER = 258,                /* H_NUMBER  */
+    D_NUMBER = 259,                /* D_NUMBER  */
+    O_NUMBER = 260,                /* O_NUMBER  */
+    B_NUMBER = 261,                /* B_NUMBER  */
+    CONVERT_OP = 262,              /* CONVERT_OP  */
+    B_DATA = 263,                  /* B_DATA  */
+    H_RANGE_GUESS = 264,           /* H_RANGE_GUESS  */
+    D_NUMBER_GUESS = 265,          /* D_NUMBER_GUESS  */
+    O_NUMBER_GUESS = 266,          /* O_NUMBER_GUESS  */
+    B_NUMBER_GUESS = 267,          /* B_NUMBER_GUESS  */
+    BAD_CMD = 268,                 /* BAD_CMD  */
+    MEM_OP = 269,                  /* MEM_OP  */
+    IF = 270,                      /* IF  */
+    MEM_COMP = 271,                /* MEM_COMP  */
+    MEM_DISK8 = 272,               /* MEM_DISK8  */
+    MEM_DISK9 = 273,               /* MEM_DISK9  */
+    MEM_DISK10 = 274,              /* MEM_DISK10  */
+    MEM_DISK11 = 275,              /* MEM_DISK11  */
+    EQUALS = 276,                  /* EQUALS  */
+    TRAIL = 277,                   /* TRAIL  */
+    CMD_SEP = 278,                 /* CMD_SEP  */
+    LABEL_ASGN_COMMENT = 279,      /* LABEL_ASGN_COMMENT  */
+    CMD_LOG = 280,                 /* CMD_LOG  */
+    CMD_LOGNAME = 281,             /* CMD_LOGNAME  */
+    CMD_SIDEFX = 282,              /* CMD_SIDEFX  */
+    CMD_DUMMY = 283,               /* CMD_DUMMY  */
+    CMD_RETURN = 284,              /* CMD_RETURN  */
+    CMD_BLOCK_READ = 285,          /* CMD_BLOCK_READ  */
+    CMD_BLOCK_WRITE = 286,         /* CMD_BLOCK_WRITE  */
+    CMD_UP = 287,                  /* CMD_UP  */
+    CMD_DOWN = 288,                /* CMD_DOWN  */
+    CMD_LOAD = 289,                /* CMD_LOAD  */
+    CMD_BASICLOAD = 290,           /* CMD_BASICLOAD  */
+    CMD_SAVE = 291,                /* CMD_SAVE  */
+    CMD_VERIFY = 292,              /* CMD_VERIFY  */
+    CMD_BVERIFY = 293,             /* CMD_BVERIFY  */
+    CMD_IGNORE = 294,              /* CMD_IGNORE  */
+    CMD_HUNT = 295,                /* CMD_HUNT  */
+    CMD_FILL = 296,                /* CMD_FILL  */
+    CMD_MOVE = 297,                /* CMD_MOVE  */
+    CMD_GOTO = 298,                /* CMD_GOTO  */
+    CMD_REGISTERS = 299,           /* CMD_REGISTERS  */
+    CMD_READSPACE = 300,           /* CMD_READSPACE  */
+    CMD_WRITESPACE = 301,          /* CMD_WRITESPACE  */
+    CMD_RADIX = 302,               /* CMD_RADIX  */
+    CMD_MEM_DISPLAY = 303,         /* CMD_MEM_DISPLAY  */
+    CMD_BREAK = 304,               /* CMD_BREAK  */
+    CMD_TRACE = 305,               /* CMD_TRACE  */
+    CMD_IO = 306,                  /* CMD_IO  */
+    CMD_BRMON = 307,               /* CMD_BRMON  */
+    CMD_COMPARE = 308,             /* CMD_COMPARE  */
+    CMD_DUMP = 309,                /* CMD_DUMP  */
+    CMD_UNDUMP = 310,              /* CMD_UNDUMP  */
+    CMD_EXIT = 311,                /* CMD_EXIT  */
+    CMD_DELETE = 312,              /* CMD_DELETE  */
+    CMD_CONDITION = 313,           /* CMD_CONDITION  */
+    CMD_COMMAND = 314,             /* CMD_COMMAND  */
+    CMD_ASSEMBLE = 315,            /* CMD_ASSEMBLE  */
+    CMD_DISASSEMBLE = 316,         /* CMD_DISASSEMBLE  */
+    CMD_NEXT = 317,                /* CMD_NEXT  */
+    CMD_STEP = 318,                /* CMD_STEP  */
+    CMD_PRINT = 319,               /* CMD_PRINT  */
+    CMD_DEVICE = 320,              /* CMD_DEVICE  */
+    CMD_HELP = 321,                /* CMD_HELP  */
+    CMD_WATCH = 322,               /* CMD_WATCH  */
+    CMD_DISK = 323,                /* CMD_DISK  */
+    CMD_QUIT = 324,                /* CMD_QUIT  */
+    CMD_CHDIR = 325,               /* CMD_CHDIR  */
+    CMD_BANK = 326,                /* CMD_BANK  */
+    CMD_LOAD_LABELS = 327,         /* CMD_LOAD_LABELS  */
+    CMD_SAVE_LABELS = 328,         /* CMD_SAVE_LABELS  */
+    CMD_ADD_LABEL = 329,           /* CMD_ADD_LABEL  */
+    CMD_DEL_LABEL = 330,           /* CMD_DEL_LABEL  */
+    CMD_SHOW_LABELS = 331,         /* CMD_SHOW_LABELS  */
+    CMD_CLEAR_LABELS = 332,        /* CMD_CLEAR_LABELS  */
+    CMD_RECORD = 333,              /* CMD_RECORD  */
+    CMD_MON_STOP = 334,            /* CMD_MON_STOP  */
+    CMD_PLAYBACK = 335,            /* CMD_PLAYBACK  */
+    CMD_CHAR_DISPLAY = 336,        /* CMD_CHAR_DISPLAY  */
+    CMD_SPRITE_DISPLAY = 337,      /* CMD_SPRITE_DISPLAY  */
+    CMD_TEXT_DISPLAY = 338,        /* CMD_TEXT_DISPLAY  */
+    CMD_SCREENCODE_DISPLAY = 339,  /* CMD_SCREENCODE_DISPLAY  */
+    CMD_ENTER_DATA = 340,          /* CMD_ENTER_DATA  */
+    CMD_ENTER_BIN_DATA = 341,      /* CMD_ENTER_BIN_DATA  */
+    CMD_KEYBUF = 342,              /* CMD_KEYBUF  */
+    CMD_BLOAD = 343,               /* CMD_BLOAD  */
+    CMD_BSAVE = 344,               /* CMD_BSAVE  */
+    CMD_SCREEN = 345,              /* CMD_SCREEN  */
+    CMD_UNTIL = 346,               /* CMD_UNTIL  */
+    CMD_CPU = 347,                 /* CMD_CPU  */
+    CMD_YYDEBUG = 348,             /* CMD_YYDEBUG  */
+    CMD_BACKTRACE = 349,           /* CMD_BACKTRACE  */
+    CMD_SCREENSHOT = 350,          /* CMD_SCREENSHOT  */
+    CMD_PWD = 351,                 /* CMD_PWD  */
+    CMD_DIR = 352,                 /* CMD_DIR  */
+    CMD_MKDIR = 353,               /* CMD_MKDIR  */
+    CMD_RMDIR = 354,               /* CMD_RMDIR  */
+    CMD_RESOURCE_GET = 355,        /* CMD_RESOURCE_GET  */
+    CMD_RESOURCE_SET = 356,        /* CMD_RESOURCE_SET  */
+    CMD_LOAD_RESOURCES = 357,      /* CMD_LOAD_RESOURCES  */
+    CMD_SAVE_RESOURCES = 358,      /* CMD_SAVE_RESOURCES  */
+    CMD_ATTACH = 359,              /* CMD_ATTACH  */
+    CMD_DETACH = 360,              /* CMD_DETACH  */
+    CMD_MON_RESET = 361,           /* CMD_MON_RESET  */
+    CMD_TAPECTRL = 362,            /* CMD_TAPECTRL  */
+    CMD_TAPEOFFS = 363,            /* CMD_TAPEOFFS  */
+    CMD_CARTFREEZE = 364,          /* CMD_CARTFREEZE  */
+    CMD_UPDB = 365,                /* CMD_UPDB  */
+    CMD_JPDB = 366,                /* CMD_JPDB  */
+    CMD_CPUHISTORY = 367,          /* CMD_CPUHISTORY  */
+    CMD_MEMMAPZAP = 368,           /* CMD_MEMMAPZAP  */
+    CMD_MEMMAPSHOW = 369,          /* CMD_MEMMAPSHOW  */
+    CMD_MEMMAPSAVE = 370,          /* CMD_MEMMAPSAVE  */
+    CMD_COMMENT = 371,             /* CMD_COMMENT  */
+    CMD_LIST = 372,                /* CMD_LIST  */
+    CMD_STOPWATCH = 373,           /* CMD_STOPWATCH  */
+    RESET = 374,                   /* RESET  */
+    CMD_KEYMATRIX = 375,           /* CMD_KEYMATRIX  */
+    CMD_JOYSTICK = 376,            /* CMD_JOYSTICK  */
+    KEY_RESTORE = 377,             /* KEY_RESTORE  */
+    CMD_EXPORT = 378,              /* CMD_EXPORT  */
+    CMD_AUTOSTART = 379,           /* CMD_AUTOSTART  */
+    CMD_AUTOLOAD = 380,            /* CMD_AUTOLOAD  */
+    CMD_MAINCPU_TRACE = 381,       /* CMD_MAINCPU_TRACE  */
+    CMD_WARP = 382,                /* CMD_WARP  */
+    CMD_PROFILE = 383,             /* CMD_PROFILE  */
+    FLAT = 384,                    /* FLAT  */
+    GRAPH = 385,                   /* GRAPH  */
+    FUNC = 386,                    /* FUNC  */
+    DEPTH = 387,                   /* DEPTH  */
+    DISASS = 388,                  /* DISASS  */
+    PROFILE_CONTEXT = 389,         /* PROFILE_CONTEXT  */
+    CLEAR = 390,                   /* CLEAR  */
+    CMD_LABEL_ASGN = 391,          /* CMD_LABEL_ASGN  */
+    L_PAREN = 392,                 /* L_PAREN  */
+    R_PAREN = 393,                 /* R_PAREN  */
+    ARG_IMMEDIATE = 394,           /* ARG_IMMEDIATE  */
+    REG_A = 395,                   /* REG_A  */
+    REG_X = 396,                   /* REG_X  */
+    REG_Y = 397,                   /* REG_Y  */
+    COMMA = 398,                   /* COMMA  */
+    INST_SEP = 399,                /* INST_SEP  */
+    L_BRACKET = 400,               /* L_BRACKET  */
+    R_BRACKET = 401,               /* R_BRACKET  */
+    LESS_THAN = 402,               /* LESS_THAN  */
+    REG_U = 403,                   /* REG_U  */
+    REG_S = 404,                   /* REG_S  */
+    REG_PC = 405,                  /* REG_PC  */
+    REG_PCR = 406,                 /* REG_PCR  */
+    REG_B = 407,                   /* REG_B  */
+    REG_C = 408,                   /* REG_C  */
+    REG_D = 409,                   /* REG_D  */
+    REG_E = 410,                   /* REG_E  */
+    REG_H = 411,                   /* REG_H  */
+    REG_L = 412,                   /* REG_L  */
+    REG_AF = 413,                  /* REG_AF  */
+    REG_BC = 414,                  /* REG_BC  */
+    REG_DE = 415,                  /* REG_DE  */
+    REG_HL = 416,                  /* REG_HL  */
+    REG_IX = 417,                  /* REG_IX  */
+    REG_IY = 418,                  /* REG_IY  */
+    REG_SP = 419,                  /* REG_SP  */
+    REG_IXH = 420,                 /* REG_IXH  */
+    REG_IXL = 421,                 /* REG_IXL  */
+    REG_IYH = 422,                 /* REG_IYH  */
+    REG_IYL = 423,                 /* REG_IYL  */
+    PLUS = 424,                    /* PLUS  */
+    MINUS = 425,                   /* MINUS  */
+    STRING = 426,                  /* STRING  */
+    FILENAME = 427,                /* FILENAME  */
+    R_O_L = 428,                   /* R_O_L  */
+    R_O_L_Q = 429,                 /* R_O_L_Q  */
+    OPCODE = 430,                  /* OPCODE  */
+    LABEL = 431,                   /* LABEL  */
+    BANKNAME = 432,                /* BANKNAME  */
+    CPUTYPE = 433,                 /* CPUTYPE  */
+    MON_REGISTER = 434,            /* MON_REGISTER  */
+    COND_OP = 435,                 /* COND_OP  */
+    RADIX_TYPE = 436,              /* RADIX_TYPE  */
+    INPUT_SPEC = 437,              /* INPUT_SPEC  */
+    CMD_CHECKPT_ON = 438,          /* CMD_CHECKPT_ON  */
+    CMD_CHECKPT_OFF = 439,         /* CMD_CHECKPT_OFF  */
+    TOGGLE = 440,                  /* TOGGLE  */
+    MASK = 441                     /* MASK  */
+  };
+  typedef enum yytokentype yytoken_kind_t;
+#endif
+/* Token kinds.  */
+#define YYEMPTY -2
+#define YYEOF 0
+#define YYerror 256
+#define YYUNDEF 257
+#define H_NUMBER 258
+#define D_NUMBER 259
+#define O_NUMBER 260
+#define B_NUMBER 261
+#define CONVERT_OP 262
+#define B_DATA 263
+#define H_RANGE_GUESS 264
+#define D_NUMBER_GUESS 265
+#define O_NUMBER_GUESS 266
+#define B_NUMBER_GUESS 267
+#define BAD_CMD 268
+#define MEM_OP 269
+#define IF 270
+#define MEM_COMP 271
+#define MEM_DISK8 272
+#define MEM_DISK9 273
+#define MEM_DISK10 274
+#define MEM_DISK11 275
+#define EQUALS 276
+#define TRAIL 277
+#define CMD_SEP 278
+#define LABEL_ASGN_COMMENT 279
+#define CMD_LOG 280
+#define CMD_LOGNAME 281
+#define CMD_SIDEFX 282
+#define CMD_DUMMY 283
+#define CMD_RETURN 284
+#define CMD_BLOCK_READ 285
+#define CMD_BLOCK_WRITE 286
+#define CMD_UP 287
+#define CMD_DOWN 288
+#define CMD_LOAD 289
+#define CMD_BASICLOAD 290
+#define CMD_SAVE 291
+#define CMD_VERIFY 292
+#define CMD_BVERIFY 293
+#define CMD_IGNORE 294
+#define CMD_HUNT 295
+#define CMD_FILL 296
+#define CMD_MOVE 297
+#define CMD_GOTO 298
+#define CMD_REGISTERS 299
+#define CMD_READSPACE 300
+#define CMD_WRITESPACE 301
+#define CMD_RADIX 302
+#define CMD_MEM_DISPLAY 303
+#define CMD_BREAK 304
+#define CMD_TRACE 305
+#define CMD_IO 306
+#define CMD_BRMON 307
+#define CMD_COMPARE 308
+#define CMD_DUMP 309
+#define CMD_UNDUMP 310
+#define CMD_EXIT 311
+#define CMD_DELETE 312
+#define CMD_CONDITION 313
+#define CMD_COMMAND 314
+#define CMD_ASSEMBLE 315
+#define CMD_DISASSEMBLE 316
+#define CMD_NEXT 317
+#define CMD_STEP 318
+#define CMD_PRINT 319
+#define CMD_DEVICE 320
+#define CMD_HELP 321
+#define CMD_WATCH 322
+#define CMD_DISK 323
+#define CMD_QUIT 324
+#define CMD_CHDIR 325
+#define CMD_BANK 326
+#define CMD_LOAD_LABELS 327
+#define CMD_SAVE_LABELS 328
+#define CMD_ADD_LABEL 329
+#define CMD_DEL_LABEL 330
+#define CMD_SHOW_LABELS 331
+#define CMD_CLEAR_LABELS 332
+#define CMD_RECORD 333
+#define CMD_MON_STOP 334
+#define CMD_PLAYBACK 335
+#define CMD_CHAR_DISPLAY 336
+#define CMD_SPRITE_DISPLAY 337
+#define CMD_TEXT_DISPLAY 338
+#define CMD_SCREENCODE_DISPLAY 339
+#define CMD_ENTER_DATA 340
+#define CMD_ENTER_BIN_DATA 341
+#define CMD_KEYBUF 342
+#define CMD_BLOAD 343
+#define CMD_BSAVE 344
+#define CMD_SCREEN 345
+#define CMD_UNTIL 346
+#define CMD_CPU 347
+#define CMD_YYDEBUG 348
+#define CMD_BACKTRACE 349
+#define CMD_SCREENSHOT 350
+#define CMD_PWD 351
+#define CMD_DIR 352
+#define CMD_MKDIR 353
+#define CMD_RMDIR 354
+#define CMD_RESOURCE_GET 355
+#define CMD_RESOURCE_SET 356
+#define CMD_LOAD_RESOURCES 357
+#define CMD_SAVE_RESOURCES 358
+#define CMD_ATTACH 359
+#define CMD_DETACH 360
+#define CMD_MON_RESET 361
+#define CMD_TAPECTRL 362
+#define CMD_TAPEOFFS 363
+#define CMD_CARTFREEZE 364
+#define CMD_UPDB 365
+#define CMD_JPDB 366
+#define CMD_CPUHISTORY 367
+#define CMD_MEMMAPZAP 368
+#define CMD_MEMMAPSHOW 369
+#define CMD_MEMMAPSAVE 370
+#define CMD_COMMENT 371
+#define CMD_LIST 372
+#define CMD_STOPWATCH 373
+#define RESET 374
+#define CMD_KEYMATRIX 375
+#define CMD_JOYSTICK 376
+#define KEY_RESTORE 377
+#define CMD_EXPORT 378
+#define CMD_AUTOSTART 379
+#define CMD_AUTOLOAD 380
+#define CMD_MAINCPU_TRACE 381
+#define CMD_WARP 382
+#define CMD_PROFILE 383
+#define FLAT 384
+#define GRAPH 385
+#define FUNC 386
+#define DEPTH 387
+#define DISASS 388
+#define PROFILE_CONTEXT 389
+#define CLEAR 390
+#define CMD_LABEL_ASGN 391
+#define L_PAREN 392
+#define R_PAREN 393
+#define ARG_IMMEDIATE 394
+#define REG_A 395
+#define REG_X 396
+#define REG_Y 397
+#define COMMA 398
+#define INST_SEP 399
+#define L_BRACKET 400
+#define R_BRACKET 401
+#define LESS_THAN 402
+#define REG_U 403
+#define REG_S 404
+#define REG_PC 405
+#define REG_PCR 406
+#define REG_B 407
+#define REG_C 408
+#define REG_D 409
+#define REG_E 410
+#define REG_H 411
+#define REG_L 412
+#define REG_AF 413
+#define REG_BC 414
+#define REG_DE 415
+#define REG_HL 416
+#define REG_IX 417
+#define REG_IY 418
+#define REG_SP 419
+#define REG_IXH 420
+#define REG_IXL 421
+#define REG_IYH 422
+#define REG_IYL 423
+#define PLUS 424
+#define MINUS 425
+#define STRING 426
+#define FILENAME 427
+#define R_O_L 428
+#define R_O_L_Q 429
+#define OPCODE 430
+#define LABEL 431
+#define BANKNAME 432
+#define CPUTYPE 433
+#define MON_REGISTER 434
+#define COND_OP 435
+#define RADIX_TYPE 436
+#define INPUT_SPEC 437
+#define CMD_CHECKPT_ON 438
+#define CMD_CHECKPT_OFF 439
+#define TOGGLE 440
+#define MASK 441
+
+/* Value type.  */
+#if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
+union YYSTYPE
+{
+#line 124 "mon_parse.y"
+
     MON_ADDR a;
     MON_ADDR range[2];
     int i;
@@ -199,8 +447,20 @@ typedef union YYSTYPE {
     ACTION action;
     char *str;
     asm_mode_addr_info_t mode;
-} YYSTYPE;
-#endif /* !YYSTYPE_IS_DECLARED */
+
+#line 452 "mon_parse.h"
+
+};
+typedef union YYSTYPE YYSTYPE;
+# define YYSTYPE_IS_TRIVIAL 1
+# define YYSTYPE_IS_DECLARED 1
+#endif
+
+
 extern YYSTYPE yylval;
 
-#endif /* _yy_defines_h_ */
+
+int yyparse (void);
+
+
+#endif /* !YY_YY_MON_PARSE_H_INCLUDED  */

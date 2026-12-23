@@ -34,6 +34,7 @@
 #include "keymap.h"
 #include "kbdbuf.h"
 #include "joystick.h"
+#include "joyport.h"
 #include "resources.h"
 #include "sid.h"
 #include "sid-resources.h"
@@ -1253,6 +1254,41 @@ static int process_cmdline(const char* argv)
             Add_Option("-gmod2eepromimage");
             Add_Option(eeprom_path);
          }
+#if defined(__X64__) || defined(__X64SC__) || defined(__X128__) || defined(__XSCPU64__)
+         /* Magic Desk Plus cart eeprom handling to 'saves' */
+         else if (carttype == CARTRIDGE_MAGIC_DESK_PLUS)
+         {
+            char eeprom_path[RETRO_PATH_MAX];
+            char content_base[RETRO_PATH_MAX];
+            strlcpy(content_base, content_path, sizeof(content_base));
+            path_remove_extension(content_base);
+            snprintf(eeprom_path, sizeof(eeprom_path), "%s%s%s.mdp.bin", retro_save_directory, ARCHDEP_DIR_SEP_STR, path_basename(content_base));
+            /* Blank image is required, without one VICE would not save anything */
+            if (!path_is_valid(eeprom_path))
+            {
+               crt_header_t header;
+               FILE *fd = crt_open(content_path, &header);
+               if (fd)
+               {
+                  /* Revisions 1 and 3 have 8k, 0 and 2 have 32k, 4 has none */
+                  size_t eeprom_size = (header.subtype & 1) ? 0x2000 : 0x8000;
+                  uint8_t *blank = malloc(eeprom_size);
+                  fclose(fd);
+                  if (blank && header.subtype < 4)
+                  {
+                     memset(blank, 0xff, eeprom_size);
+                     util_file_save(eeprom_path, blank, eeprom_size);
+                     log_cb(RETRO_LOG_INFO, "Initialized Magic Desk Plus eeprom: \"%s\".\n", eeprom_path);
+                  }
+                  free(blank);
+               }
+            }
+
+            Add_Option("-magicdeskpluseepromimage");
+            Add_Option(eeprom_path);
+            Add_Option("-magicdeskpluseepromwrite");
+         }
+#endif
       }
 
       if (!is_fliplist)
@@ -4785,6 +4821,7 @@ static void retro_set_core_options()
             { "7", "Mouse (Atari ST)" },
             { "8", "Mouse (SmartMouse)" },
             { "9", "Mouse (Micromys)" },
+            { "44", "Mouse (Digital)" },
             { "10", "Koalapad" },
             { "11", "Light Pen (Up trigger)" },
             { "12", "Light Pen (Left trigger)" },
@@ -6936,7 +6973,7 @@ static void update_variables(void)
          opt_joyport_paddles_split = false;
 
       /* Light guns/pens only possible in port 1 */
-      if (opt_joyport_type > 10)
+      if (opt_joyport_type > 10 && opt_joyport_type != JOYPORT_ID_MOUSE_DIGITAL)
          cur_port = 1;
    }
 

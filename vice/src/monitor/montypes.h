@@ -308,7 +308,7 @@ long mon_evaluate_address_range(MON_ADDR *start_addr, MON_ADDR *end_addr, bool m
 bool check_drive_emu_level_ok(int drive_num);
 void mon_print_conditional(cond_node_t *cnode);
 void mon_delete_conditional(cond_node_t *cnode);
-int mon_evaluate_conditional(cond_node_t *cnode);
+int mon_evaluate_conditional(cond_node_t *cnode, unsigned int effective_pc);
 int mon_write_snapshot(const char* name, int save_roms, int save_disks, int even_mode);
 int mon_read_snapshot(const char* name, int even_mode);
 bool mon_is_valid_addr(MON_ADDR a);
@@ -345,7 +345,7 @@ void monitor_change_device(MEMSPACE mem);
 
 void mon_export(void);
 
-void mon_stopwatch_show(const char* prefix, const char* suffix);
+void mon_stopwatch_show(MEMSPACE mem, const char* prefix, const char* suffix);
 void mon_stopwatch_reset(void);
 void mon_maincpu_trace(void);
 void mon_maincpu_toggle_trace(int state);

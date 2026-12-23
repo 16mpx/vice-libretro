@@ -33,6 +33,8 @@
 extern int mousedrv_resources_init(const mouse_func_t *funcs);
 extern int mousedrv_cmdline_options_init(void);
 extern void mousedrv_init(void);
+extern void mousedrv_shutdown(void);
+extern void mousedrv_poll(void);
 
 extern void mousedrv_mouse_changed(void);
 

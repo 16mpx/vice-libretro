@@ -684,7 +684,7 @@ static int snapshot_read_dword(snapshot_stream_t *f, uint32_t *dw_return)
         return -1;
     }
 
-    *dw_return = lo | (hi << 16);
+    *dw_return = lo | ((uint32_t)hi << 16);
     return 0;
 }
 
@@ -1091,6 +1091,11 @@ snapshot_module_t *snapshot_module_create(snapshot_t *s, const char *name, uint8
 {
     snapshot_module_t *m;
 
+    if (strlen(name) > SNAPSHOT_MODULE_NAME_LEN) {
+        snapshot_error = SNAPSHOT_ILLEGAL_STRING_LENGTH_ERROR;
+        return NULL;
+    }
+
     current_module = (char *)name;
 
     m = lib_malloc(sizeof(snapshot_module_t));
@@ -1116,11 +1121,57 @@ snapshot_module_t *snapshot_module_create(snapshot_t *s, const char *name, uint8
     return m;
 }
 
-snapshot_module_t *snapshot_module_open(snapshot_t *s, const char *name, uint8_t *major_version_return, uint8_t *minor_version_return)
+/* Names that modules had up to VICE 3.10, to keep the states saved then usable */
+static const char *snapshot_module_old_name(const char *name)
+{
+    static const char *const names[][2] = {
+        { "SIDRESID", "SIDEXTENDED" },
+        { "SIDFASTSID", "SIDEXTENDED" },
+        { "SIDRESID1", "SIDEXTENDED2" },
+        { "SIDFASTSID1", "SIDEXTENDED2" },
+        { "SIDRESID2", "SIDEXTENDED3" },
+        { "SIDFASTSID2", "SIDEXTENDED3" },
+        { "SIDRESID3", "SIDEXTENDED4" },
+        { "SIDFASTSID3", "SIDEXTENDED4" },
+        { "VIC-IISC", "VIC-II" },
+        { "DTVVIC", "VIC-II" },
+        { "MAINC64CPU", "MAINCPU" },
+        { "MAINVIC20CPU", "MAINCPU" },
+        { "MAIN65816CPU", "MAIN6565802CPU" },
+        { "C64GLUE", "GLUE" },
+        { "SCPU64GLUE", "GLUE" },
+        { "C64SCPUROM", "C64ROM" },
+        { "C64SCPUMEM", "C64MEM" },
+        { "C64DTVROM", "C64ROM" },
+        { "C64DTVMEM", "C64MEM" },
+        { "CARTGENERICC64", "CARTGENERIC" },
+        { "CARTGENERICPLUS4", "CARTGENERIC" },
+        { "CARTGENERICCBM2", "CARTGENERIC" },
+        { "CARTGENERICVIC20", "GENERICCART" },
+        { "CARTTURTLEGFX", "CARTSTB" },
+        { "CARTSILVERRCK128", "CARTSILVERROCK128" },
+        { NULL, NULL }
+    };
+    int i;
+
+    for (i = 0; names[i][0] != NULL; i++) {
+        if (strcmp(name, names[i][0]) == 0) {
+            return names[i][1];
+        }
+    }
+    return NULL;
+}
+
+static snapshot_module_t *snapshot_module_find(snapshot_t *s, const char *name, uint8_t *major_version_return, uint8_t *minor_version_return)
 {
     snapshot_module_t *m;
     char n[SNAPSHOT_MODULE_NAME_LEN];
     unsigned int name_len = (unsigned int)strlen(name);
+
+    if (name_len > SNAPSHOT_MODULE_NAME_LEN) {
+        snapshot_error = SNAPSHOT_MODULE_NOT_FOUND_ERROR;
+        return NULL;
+    }
 
     current_module = (char *)name;
 
@@ -1150,6 +1201,12 @@ snapshot_module_t *snapshot_module_open(snapshot_t *s, const char *name, uint8_t
             goto fail;
         }
 
+        /* reject modules that claim to be smaller than the required header */
+        if (m->size < SNAPSHOT_MODULE_NAME_LEN + 1 + 1 + 4) {
+            snapshot_error = SNAPSHOT_MODULE_HEADER_READ_ERROR;
+            goto fail;
+        }
+
         /* Found?  */
         if (memcmp(n, name, name_len) == 0
             && (name_len == SNAPSHOT_MODULE_NAME_LEN || n[name_len] == 0)) {
@@ -1174,6 +1231,25 @@ fail:
     return NULL;
 }
 
+snapshot_module_t *snapshot_module_open(snapshot_t *s, const char *name, uint8_t *major_version_return, uint8_t *minor_version_return)
+{
+    snapshot_module_t *m = snapshot_module_find(s, name, major_version_return, minor_version_return);
+
+    if (m == NULL) {
+        const char *old_name = snapshot_module_old_name(name);
+
+        if (old_name != NULL) {
+            int error = snapshot_error;
+
+            m = snapshot_module_find(s, old_name, major_version_return, minor_version_return);
+            if (m != NULL) {
+                snapshot_error = error == SNAPSHOT_MODULE_HEADER_READ_ERROR ? SNAPSHOT_NO_ERROR : error;
+            }
+        }
+    }
+    return m;
+}
+
 int snapshot_module_close(snapshot_module_t *m)
 {
     DBG(("snapshot_module_close name: '%s'", current_module));
@@ -1196,6 +1272,53 @@ int snapshot_module_close(snapshot_module_t *m)
     lib_free(m);
     DBG(("snapshot_module_close ok"));
     return 0;
+}
+
+/* Get the number of bytes that can still be read from a module */
+uint32_t snapshot_module_get_remaining(snapshot_module_t *m)
+{
+    long pos;
+    long end;
+    long file_end;
+
+    pos = snapshot_ftell(m->file);
+    if (pos < 0 || snapshot_fseek(m->file, 0, SEEK_END) < 0) {
+        return 0;
+    }
+    file_end = snapshot_ftell(m->file);
+    if (snapshot_fseek(m->file, pos, SEEK_SET) < 0) {
+        return 0;
+    }
+
+    end = m->offset + (long)m->size;
+
+    /* m->size comes from the snapshot, so clamp instead of trusting blindly */
+    if (file_end < end) {
+        end = file_end;
+    }
+
+    return (end > pos) ? (uint32_t)(end - pos) : 0;
+}
+
+/* Check whether a file is a snapshot, without loading it */
+int snapshot_probe(const char *filename)
+{
+    char magic[SNAPSHOT_MAGIC_LEN];
+    uint8_t version[2];
+    uint8_t name[SNAPSHOT_MACHINE_NAME_LEN];
+    snapshot_stream_t *f;
+    int res;
+
+    f = snapshot_file_read_fopen(filename);
+    if (f == NULL) {
+        return 0;
+    }
+    res = snapshot_read_byte_array(f, (uint8_t *)magic, SNAPSHOT_MAGIC_LEN) >= 0
+        && memcmp(magic, snapshot_magic_string, SNAPSHOT_MAGIC_LEN) == 0
+        && snapshot_read_byte_array(f, version, sizeof(version)) >= 0
+        && snapshot_read_byte_array(f, name, sizeof(name)) >= 0;
+    snapshot_fclose(f);
+    return res;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1853,7 +1976,8 @@ int c128_snapshot_write_to_stream(snapshot_stream_t *stream, int save_roms, int 
         || keyboard_snapshot_write_module(s) < 0
         || joyport_snapshot_write_module(s, JOYPORT_1) < 0
         || joyport_snapshot_write_module(s, JOYPORT_2) < 0
-        || userport_snapshot_write_module(s) < 0) {
+        || userport_snapshot_write_module(s) < 0
+        || vdc_snapshot_write_module(s) < 0) {
         snapshot_free(s);
         return -1;
     }
@@ -1872,7 +1996,8 @@ int c128_snapshot_read_from_stream(snapshot_stream_t *stream, int event_mode)
         return -1;
     }
 
-    if (!snapshot_version_is_equal(major, minor, SNAP_MAJOR, SNAP_MINOR)) {
+    /* Version 1.0 is the same, only without the VDC */
+    if (major != SNAP_MAJOR || minor > SNAP_MINOR) {
         log_error(LOG_DEFAULT, "Snapshot version (%d.%d) not valid: expecting %d.%d.", major, minor, SNAP_MAJOR, SNAP_MINOR);
         snapshot_set_error(SNAPSHOT_MODULE_INCOMPATIBLE);
         goto fail;
@@ -1895,7 +2020,8 @@ int c128_snapshot_read_from_stream(snapshot_stream_t *stream, int event_mode)
         || keyboard_snapshot_read_module(s) < 0
         || joyport_snapshot_read_module(s, JOYPORT_1) < 0
         || joyport_snapshot_read_module(s, JOYPORT_2) < 0
-        || userport_snapshot_read_module(s) < 0) {
+        || userport_snapshot_read_module(s) < 0
+        || (minor > 0 && vdc_snapshot_read_module(s) < 0)) {
         goto fail;
     }
 

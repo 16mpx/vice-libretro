@@ -30,18 +30,11 @@
 #define DEBUG_JOYMAPDIALOG
 
 /* TODO: (also see settings_joymap.c)
- *  - when changing key mapping, instead of manually choosing row/column,
- *    pressing the respective key should select the correct value (needs some
- *    stunts via keymap code)
- *  - the "map" type doesn't really make sense in GTK, so we should probably
- *    hide it.
  *  - some of the code contained here might duplicate stuff already implemented
  *    in joystick.c, and should use the common code instead
  */
 
 /* BUGS:
- *  https://sourceforge.net/p/vice-emu/feature-requests/376/
- *  (Windows) https://sourceforge.net/p/vice-emu/bugs/2204/
  *  (Windows) https://sourceforge.net/p/vice-emu/bugs/2205/
  */
 
@@ -58,6 +51,8 @@
 #include "uiactions.h"
 #include "unicodehelpers.h"
 #include "kbd.h"
+#include "keyboard.h"
+#include "keymap.h"
 
 #include "joystick.h"
 #include "joymapdialog.h"
@@ -379,8 +374,6 @@ static GtkListStore *pot_axis_combo_model_new(void)
 {
     GtkListStore *model;
     int           index;
-    /* FIXME: we should only create the numbers in the range that actually
-              applies to the max rows/columns of the keyboard in the emulator */
     const char *types[] = {
         "Pot X", "Pot Y",
         NULL
@@ -419,8 +412,6 @@ static GtkWidget *pot_axis_combo_new(void)
     return combo;
 }
 
-
-
 /** \brief create "control port" values drop down list (create)
  */
 static GtkListStore *cpvalue_combo_model_new(void)
@@ -428,8 +419,19 @@ static GtkListStore *cpvalue_combo_model_new(void)
     GtkListStore *model;
     int           index;
 
-    const char *types[] = {
-        "Up", "Down", "Left", "Right", "Fire", "Fire 2", "Fire 3",
+    const char *types[JOYPORT_MAX_PINS + 1] = {
+        JOYPORT_P0_NAME,
+        JOYPORT_P1_NAME,
+        JOYPORT_P2_NAME,
+        JOYPORT_P3_NAME,
+        JOYPORT_P4_NAME,
+        JOYPORT_P5_NAME,
+        JOYPORT_P6_NAME,
+        JOYPORT_P7_NAME,
+        JOYPORT_P8_NAME,
+        JOYPORT_P9_NAME,
+        JOYPORT_P10_NAME,
+        JOYPORT_P11_NAME,
         NULL
     };
 
@@ -445,7 +447,7 @@ static GtkListStore *cpvalue_combo_model_new(void)
 static void cpvalue_select_by_joypin(int joypin)
 {
     int index = 0;
-    for (index = 0; index < 7; index++) {
+    for (index = 0; index < JOYPORT_MAX_PINS; index++) {
         if ((1 << index) == joypin) {
             gtk_combo_box_set_active(GTK_COMBO_BOX(cpvalue), index);
             return;
@@ -609,10 +611,12 @@ static GtkWidget *create_value_widget(GtkWidget *grid,
 
 /** \brief  mapping type drop down list (create)
  */
-static GtkListStore *type_combo_model_new(void)
+static GtkTreeModel *type_combo_model_new(joystick_mapping_t *mapping)
 {
     GtkListStore *model;
-    int           index;
+    GtkTreeIter iter;
+    int index;
+    int indextag;
 
     const char *types[JOY_ACTION_MAX + 2] = {
         "none",         /* JOY_ACTION_NONE */
@@ -625,15 +629,71 @@ static GtkListStore *type_combo_model_new(void)
         NULL
     };
 
+    DBG(("type_combo_model_new type: %u", mapping->type));
+
     model = gtk_list_store_new(2, G_TYPE_INT, G_TYPE_STRING);
     for (index = 0; types[index] != NULL; index++) {
-        GtkTreeIter        iter;
+        indextag = index;
+
+        /* disable MAP for all inputs for now */
+        if (index == JOY_ACTION_MAP) {
+            indextag = -1;
+        }
+
+        switch (mapping->type) {
+            case JOY_INPUT_BALL:    /* FIXME */
+                break;
+            case JOY_INPUT_AXIS:
+                /* disable "ui activate" for non buttons */
+                if (index == JOY_ACTION_UI_ACTIVATE) {
+                    indextag = -1;
+                }
+                /* disable "ui action" for non buttons */
+                if (index == JOY_ACTION_UI_FUNCTION) {
+                    indextag = -1;
+                }
+                break;
+            case JOY_INPUT_HAT:
+                /* disable "ui activate" for non buttons */
+                if (index == JOY_ACTION_UI_ACTIVATE) {
+                    indextag = -1;
+                }
+                /* disable "ui action" for non buttons */
+                if (index == JOY_ACTION_UI_FUNCTION) {
+                    indextag = -1;
+                }
+                /* disable POT axis for buttons */
+                if (index == JOY_ACTION_POT_AXIS) {
+                    indextag = -1;
+                }
+                break;
+            case JOY_INPUT_BUTTON:
+                /* disable POT axis for buttons */
+                if (index == JOY_ACTION_POT_AXIS) {
+                    indextag = -1;
+                }
+                break;
+        }
+
         gtk_list_store_append(model, &iter);
-        gtk_list_store_set(model, &iter, 0, index, 1, types[index], -1);
+        gtk_list_store_set(model, &iter, 0, indextag, 1, types[index], -1);
+        DBG(("type_combo_model_new %2d: '%s'", indextag, types[index]));
     }
-    return model;
+
+    return GTK_TREE_MODEL(model);
 }
 
+static void set_sensitive(GtkCellLayout *cell_layout,
+              GtkCellRenderer *cell,
+              GtkTreeModel *tree_model,
+              GtkTreeIter *iter,
+              gpointer data) {
+
+    int indextag = -1;
+    gtk_tree_model_get(tree_model, iter, 0, &indextag, -1);
+    /* disable the rows which have index = -1 */
+    g_object_set(cell, "sensitive", (indextag != -1), NULL);
+}
 
 /** \brief mapping type drop down list (changed)
  */
@@ -670,23 +730,26 @@ static void on_type_changed(GtkComboBox *self, gpointer data)
  */
 static GtkWidget *type_combo_new(joystick_mapping_t *mapping)
 {
-    GtkWidget       *combo;
-    GtkListStore    *model;
+    GtkTreeModel *model;
+    GtkWidget *combo;
     GtkCellRenderer *renderer;
 
-    combo    = gtk_combo_box_new();
-    model    = type_combo_model_new();
-    renderer = gtk_cell_renderer_text_new();
+    model = type_combo_model_new(mapping);
+    combo = gtk_combo_box_new_with_model(model);
+    g_object_unref(model);
 
-    gtk_combo_box_set_model(GTK_COMBO_BOX(combo), GTK_TREE_MODEL(model));
+    renderer = gtk_cell_renderer_text_new();
     gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(combo), renderer, TRUE);
     gtk_cell_layout_set_attributes(GTK_CELL_LAYOUT(combo), renderer, "text", 1, NULL);
+    gtk_cell_layout_set_cell_data_func(GTK_CELL_LAYOUT(combo), renderer, set_sensitive, NULL, NULL);
+
     g_signal_connect(G_OBJECT(combo),
                      "changed",
                      G_CALLBACK(on_type_changed),
                      mapping);
     return combo;
 }
+
 
 /** \brief  Create content widget for the dialog
  *
@@ -749,11 +812,22 @@ static GtkWidget *create_content_widget(joystick_device_t *joydev,
 static gboolean on_key_pressed(GtkWidget *widget, GdkEventKey *event,
         gpointer data)
 {
+    int found, row, col, shift, mapshift;
     guint key = kbd_fix_keyval((GdkEvent*)event);
-    /* TODO: translate the pressed key to the right col/row and apply that */
-    log_warning(LOG_DEFAULT, "setting key mapping via key presses is not implemented.");
-    DBG(("pressed key value (fixed): %04x", key));
+
+    DBG(("pressed key value (fixed): %04x (%s)", key, kbd_arch_keynum_to_keyname(key)));
     /* key[0] = row, key[1] = column, key[2] = flags */
+    found = keyboard_find_mapped_row_col(key, &row, &col, &shift);
+
+    mapshift = ((shift & VIRTUAL_SHIFT) != 0) ? 1 : 0;
+
+    DBG(("found: %d row: %d col: %d shift: %d mapshift: %d", found, row, col, shift, mapshift));
+
+    if ((found >= 0) && (keyrowvalue != NULL) && (keycolvalue != NULL) && (keyshiftvalue != NULL)) {
+        gtk_combo_box_set_active(GTK_COMBO_BOX(keyrowvalue), row);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(keycolvalue), col);
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(keyshiftvalue), mapshift);
+    }
     return FALSE;
 }
 

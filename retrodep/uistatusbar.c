@@ -40,6 +40,7 @@
 #include "vsync.h"
 #include "vsyncapi.h"
 #include "joystick.h"
+#include "joyport.h"
 #include "archdep.h"
 #include "drive.h"
 #include "keyboard.h"
@@ -544,7 +545,7 @@ static void display_joyport(void)
     snprintf(joy2, sizeof(joy2), "%s", "2");
 
     /* Lightpen/gun */
-    if (opt_joyport_type > 10 && cur_port == 1)
+    if (opt_joyport_type > 10 && opt_joyport_type != JOYPORT_ID_MOUSE_DIGITAL && cur_port == 1)
         tmplen += snprintf(tmpstr, sizeof(tmpstr), "L%s%3s ", joy1, joystick_value_human(mouse_value[1], 1));
     /* Mouse */
     else if (opt_joyport_type > 2 && cur_port == 1)
@@ -557,7 +558,7 @@ static void display_joyport(void)
         tmplen += snprintf(tmpstr, sizeof(tmpstr), "J%s%3s ", joy1, joystick_value_human(get_joystick_value(1-1), 0));
 
     /* Lightpen/gun */
-    if (opt_joyport_type > 10 && cur_port == 2)
+    if (opt_joyport_type > 10 && opt_joyport_type != JOYPORT_ID_MOUSE_DIGITAL && cur_port == 2)
         tmplen += snprintf(tmpstr + tmplen, sizeof(tmpstr) - tmplen, "L%s%3s ", joy2, joystick_value_human(mouse_value[2], 1));
     /* Mouse */
     else if (opt_joyport_type > 2 && cur_port == 2)
@@ -573,7 +574,7 @@ static void display_joyport(void)
     snprintf(joy1, sizeof(joy1), "%s", "1");
 
     /* Lightpen/gun */
-    if (opt_joyport_type > 10)
+    if (opt_joyport_type > 10 && opt_joyport_type != JOYPORT_ID_MOUSE_DIGITAL)
        tmplen += snprintf(tmpstr, sizeof(tmpstr), "L%s%3s ", joy1, joystick_value_human(mouse_value[1], 1));
     /* Mouse */
     else if (opt_joyport_type > 2)

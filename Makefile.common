@@ -10,6 +10,8 @@ INCFLAGS += \
 	-I$(CORE_DIR)/include \
 	-I$(CORE_DIR)/include/embedded \
 	-I$(EMU)/core/rtc \
+	-I$(EMU)/diskimage \
+	-I$(EMU)/serial \
 	-I$(EMU)/lib \
 	-I$(EMU)/printerdrv \
 	-I$(RETRODEP) \
@@ -34,6 +36,7 @@ SOURCES_C_COMMON := \
     $(EMU)/attach.c \
     $(EMU)/autostart-prg.c \
     $(EMU)/autostart.c \
+    $(EMU)/cartridge_banks.c \
     $(EMU)/cbmdos.c \
     $(EMU)/cbmimage.c \
     $(EMU)/charset.c \
@@ -131,6 +134,7 @@ SOURCES_C_COMMON := \
     $(EMU)/log.c \
     $(EMU)/machine-bus.c \
     $(EMU)/machine.c \
+    $(EMU)/mem_bank_dynamic.c \
     $(EMU)/main.c \
     $(EMU)/midi.c \
     $(EMU)/network.c \
@@ -163,6 +167,7 @@ SOURCES_C_COMMON := \
     $(EMU)/rs232drv/rs232net.c \
     $(EMU)/rs232drv/rsuser.c \
     $(EMU)/screenshot.c \
+    $(EMU)/sha1.c \
     $(EMU)/snapshot.c \
     $(EMU)/socket.c \
     $(EMU)/sound.c \
@@ -209,6 +214,7 @@ SOURCES_C_JOYPORT := \
     $(EMU)/joyport/lightpen.c \
     $(EMU)/joyport/mouse.c \
     $(EMU)/joyport/mouse_1351.c \
+    $(EMU)/joyport/mouse_digital.c \
     $(EMU)/joyport/mouse_neos.c \
     $(EMU)/joyport/mouse_paddle.c \
     $(EMU)/joyport/mouse_quadrature.c \
@@ -256,8 +262,13 @@ SOURCES_C_SERIAL := \
     $(EMU)/serial/serial.c
 
 SOURCES_C_TAPEPORT := \
+    $(EMU)/tapeport/cascom.c \
+    $(EMU)/tapeport/cascom_dsp.c \
+    $(EMU)/tapeport/cascom_hdlc.c \
+    $(EMU)/tapeport/cascom_nrzi.c \
     $(EMU)/tapeport/cp-clockf83.c \
     $(EMU)/tapeport/dtl-basic-dongle.c \
+    $(EMU)/tapeport/petspeed-dongle.c \
     $(EMU)/tapeport/sense-dongle.c \
     $(EMU)/tapeport/tapecart.c \
     $(EMU)/tapeport/tapeport.c \
@@ -352,6 +363,7 @@ SOURCES_C_C64_CART := \
 	$(EMU)/c64/cart/mach5.c \
 	$(EMU)/c64/cart/magicdesk.c \
 	$(EMU)/c64/cart/magicdesk16.c \
+	$(EMU)/c64/cart/magicdeskplus.c \
 	$(EMU)/c64/cart/magicformel.c \
 	$(EMU)/c64/cart/magicvoice.c \
 	$(EMU)/c64/cart/maxbasic.c \

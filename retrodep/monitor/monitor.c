@@ -475,7 +475,7 @@ void mon_export(void)
 {
 }
 
-void mon_stopwatch_show(const char* prefix, const char* suffix)
+void mon_stopwatch_show(MEMSPACE mem, const char* prefix, const char* suffix)
 {
 }
 
@@ -791,7 +791,7 @@ int monitor_check_breakpoints(MEMSPACE mem, uint16_t addr)
 }
 
 /* called by macro DO_INTERRUPT() in 6510(dtv)core.c */
-void monitor_check_watchpoints(unsigned int lastpc, unsigned int pc)
+void monitor_check_watchpoints(MEMSPACE mem, unsigned int lastpc, unsigned int pc)
 {
 }
 

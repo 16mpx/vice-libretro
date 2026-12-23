@@ -175,11 +175,13 @@ static void userport_joystick_v8_store_pbx(uint8_t value, int pulse)
 
 /* ---------------------------------------------------------------------*/
 
-/* UP_JOY_V8 snapshot module format:
+/* UPJOYV8 snapshot module format:
 
    type  | name   | description
    ----------------------------
    BYTE  | select | joyport select
+
+   followed by 8 joyport modules
  */
 
 static const char v8_module_name[] = "UPJOYV8";

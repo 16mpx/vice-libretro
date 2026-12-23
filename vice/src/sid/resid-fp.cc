@@ -31,18 +31,22 @@ struct sound_s
     /* speed factor */
     int factor;
 
+    /* number of the SID, 0 for the first */
+    int chipno;
+
     /* residfp sid implementation */
     reSIDfp::SID *sid;
 };
 
 typedef struct sound_s sound_t;
 
-static sound_t *residfp_open(uint8_t *sidstate)
+static sound_t *residfp_open(uint8_t *sidstate, int chipno)
 {
     sound_t *psid;
     int i;
 
     psid = new sound_t;
+    psid->chipno = chipno;
     psid->sid = new reSIDfp::SID;
 
     for (i = 0x00; i <= 0x18; i++) {
@@ -63,9 +67,7 @@ static int residfp_init(sound_t *psid, int speed, int cycles_per_sec, int factor
         return 0;
     }
 
-    if (resources_get_int("SidModel", &model) < 0) {
-        return 0;
-    }
+    model = sid_get_chip_model(psid->chipno);
 
     /* Filter Passband/Gain cannot be set with this engine and are therefor ignored */
     if ((model == 1) || (model == 2)) {

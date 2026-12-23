@@ -15,21 +15,15 @@
  *  - implement the calibration tab
  *  - some of the code contained here might duplicate stuff already implemented
  *    in joystick.c, and should use the common code instead
- *  - right now only a regular joystick is considered as device to map to - but
- *    we also support SNES pads, joystick.c has some code to deal with it(?)
  *
  * Some places of the GUI will have to explicitly poll the controllers to make
  * some features work as expected:
  *
- *  - mapping a button to "toggle-pause" works, pressing the button to "pause"
- *    works, but pressing the button to unpause does not
  *  - mapping a button to "activate ui" works, but pressing it to close the
  *    menu again does not
  */
 
 /* BUGS:
- *  https://sourceforge.net/p/vice-emu/feature-requests/376/
- *  (Windows) https://sourceforge.net/p/vice-emu/bugs/2204/
  *  (Windows) https://sourceforge.net/p/vice-emu/bugs/2205/
  */
 
@@ -51,6 +45,7 @@
 #include "vsync.h"
 
 #include "uiactions.h"
+#include "uiapi.h"
 #include "settings_joymap.h"
 #include "joymapdialog.h"
 
@@ -100,7 +95,11 @@ enum {
 static gboolean poll_callback(gpointer joydev)
 {
     mainlock_assert_is_not_vice_thread();
+
+    mainlock_obtain();
     joystick_ui_poll();
+    mainlock_release();
+
     return G_SOURCE_CONTINUE;
 }
 
@@ -331,8 +330,9 @@ static GtkWidget *create_hats_grid(joystick_device_t *joydev)
 }
 
 /* now the buttons at the bottom of the mapping tab */
-
+#if 0
 static GtkWidget *mappings_path;
+#endif
 static void update_treeview_full(joystick_device_t *joydev);
 
 /** \brief  Callback for the dialog's response handler
@@ -401,16 +401,17 @@ static void save_as_callback(GtkDialog *dialog, gchar *path, gpointer extra)
         fullpath = util_add_extension_const(path, "vjm");
         g_free(path);
 
-        if (joy_arch_mapping_dump(fullpath, joydev) != -1) {
-            vice_gtk3_message_info(GTK_WINDOW(dialog),
-                                   "Joymap saved",
-                                   "Joymap succesfully saved as '%s'.",
-                                   fullpath);
-        } else {
+        if (joy_arch_mapping_dump(fullpath, joydev) == -1) {
+/* On Windows the main thread stops responding when we use the dialog as
+   parent here, see bug #2205 */
+#ifdef WINDOWS_COMPILE
+            ui_error("Failed to save joymap as '%s'.", fullpath);
+#else
             vice_gtk3_message_error(GTK_WINDOW(dialog),
                                     "Joymap error",
                                     "Failed to save joymap as '%s'.",
                                     fullpath);
+#endif
         }
         lib_free(fullpath);
     }
@@ -526,18 +527,19 @@ static void on_save_clicked(GtkButton *button, gpointer extra)
 static GtkWidget *create_mapping_file_grid(joystick_device_t *joydev)
 {
     GtkWidget *grid;
-    GtkWidget *label;
     GtkWidget *box;
     GtkWidget *button;
     int        row = 0;
+#if 0
+    GtkWidget *label;
     const char *mappingfile = NULL;
-
     resources_get_string("JoyMapFile", &mappingfile);
+#endif
 
     grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(grid), 8);
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
-
+#if 0
     label = label_helper("Mapping file:");
     mappings_path = gtk_entry_new();
     gtk_editable_set_editable(GTK_EDITABLE(mappings_path), FALSE);
@@ -548,7 +550,7 @@ static GtkWidget *create_mapping_file_grid(joystick_device_t *joydev)
     gtk_grid_attach(GTK_GRID(grid), label,        0, row, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), mappings_path, 1, row, 1, 1);
     row++;
-
+#endif
     box = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
 
     button = gtk_button_new_with_label("Load from");
@@ -703,14 +705,18 @@ static char *get_flag_string(int flags)
 static char *get_direction_string(int val)
 {
     switch (val) {
-        case 0x0001: return "Up";
-        case 0x0002: return "Down";
-        case 0x0004: return "Left";
-        case 0x0008: return "Right";
-        case 0x0010: return "Fire";
-        case 0x0020: return "Fire 2";
-        case 0x0040: return "Fire 3";
-        case 0x0080: return "Fire 4";
+        case JOYPORT_P0: return JOYPORT_P0_NAME;
+        case JOYPORT_P1: return JOYPORT_P1_NAME;
+        case JOYPORT_P2: return JOYPORT_P2_NAME;
+        case JOYPORT_P3: return JOYPORT_P3_NAME;
+        case JOYPORT_P4: return JOYPORT_P4_NAME;
+        case JOYPORT_P5: return JOYPORT_P5_NAME;
+        case JOYPORT_P6: return JOYPORT_P6_NAME;
+        case JOYPORT_P7: return JOYPORT_P7_NAME;
+        case JOYPORT_P8: return JOYPORT_P8_NAME;
+        case JOYPORT_P9: return JOYPORT_P9_NAME;
+        case JOYPORT_P10: return JOYPORT_P10_NAME;
+        case JOYPORT_P11: return JOYPORT_P11_NAME;
         default: break;
     }
     return "-";
@@ -1398,7 +1404,7 @@ static void mappings_joystick_event(void *input, joystick_input_t type, int32_t 
     }
 }
 
-void joystick_ui_event(void *input, joystick_input_t type, int32_t value)
+void joystick_ui_event(void *input, joystick_input_t type, int32_t value, bool major_change)
 {
     mainlock_assert_is_not_vice_thread();
 
@@ -1409,7 +1415,10 @@ void joystick_ui_event(void *input, joystick_input_t type, int32_t value)
     if (gtk_stack_get_visible_child(GTK_STACK(joymap_stack)) == global_widgets.inputs_grid) {
         inputs_joystick_event(input, type, value);
     } else if (gtk_stack_get_visible_child(GTK_STACK(joymap_stack)) == global_widgets.mappings_grid) {
-        mappings_joystick_event(input, type, value);
+        /* Avoid constantly auto selecting noisy axis inputs in mapping UI. */
+        if (major_change) {
+            mappings_joystick_event(input, type, value);
+        }
     }
 
 

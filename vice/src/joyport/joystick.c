@@ -84,7 +84,7 @@
 /* #define DEBUGJOY */
 
 #ifdef DEBUGJOY
-#define DBG(x)  printf x
+#define DBG(x)  log_printf x
 #else
 #define DBG(x)
 #endif
@@ -132,6 +132,10 @@ static joystick_values_t network_joystick_value = { .last_used_joyport = JOYPORT
 
 /* Latched joystick status.  */
 static joystick_values_t latch_joystick_value = { .last_used_joyport = JOYPORT_MAX_PORTS };
+
+/* Joystick bits set from the monitor, merged into joystick_value whenever it
+   is latched so host joystick events and clears don't affect them. */
+static uint16_t inject_joystick_value[JOYPORT_MAX_PORTS] = { 0 };
 
 /* mapping of the joystick ports */
 int joystick_port_map[JOYPORT_MAX_PORTS] = { 0 };
@@ -213,6 +217,10 @@ static void joystick_latch_matrix(CLOCK offset)
         }
     } else {
         memcpy(joystick_value, latch_joystick_value.values, sizeof(joystick_value));
+    }
+
+    for (port = 0; port < JOYPORT_MAX_PORTS; port++) {
+        joystick_value[port] |= inject_joystick_value[port];
     }
 
     if (joystick_machine_func != NULL) {
@@ -363,6 +371,39 @@ void joystick_set_value_and(unsigned int joyport, uint16_t value)
     latch_joystick_value.last_used_joyport = joyport;
     joystick_process_latch();
     joystick_handle_hooks(joyport);
+}
+
+/** \brief  Set joystick bits on behalf of the monitor
+ *
+ * The bits are ORed into the value from the host joystick, which can't
+ * release them. The change takes effect immediately, without the random
+ * delay applied to host joystick events.
+ *
+ * \param[in]   joyport port index (JOYPORT_1 etc.)
+ * \param[in]   value   joystick bits (JOYPORT_UP, JOYPORT_FIRE etc.)
+ */
+void joystick_inject_set(unsigned int joyport, uint16_t value)
+{
+    if (joyport >= JOYPORT_MAX_PORTS) {
+        return;
+    }
+    inject_joystick_value[joyport] = value;
+    joystick_latch_matrix(maincpu_clk);
+    joystick_event_record();
+}
+
+/** \brief  Get the joystick bits set by joystick_inject_set()
+ *
+ * \param[in]   joyport port index (JOYPORT_1 etc.)
+ *
+ * \return  joystick bits
+ */
+uint16_t joystick_inject_get(unsigned int joyport)
+{
+    if (joyport >= JOYPORT_MAX_PORTS) {
+        return 0;
+    }
+    return inject_joystick_value[joyport];
 }
 
 void joystick_clear(unsigned int joyport)
@@ -689,85 +730,17 @@ void joystick_joypad_clear(void)
 
 /*-----------------------------------------------------------------------*/
 
-static joyport_mapping_t joystick_mapping = {
-    "Joystick",   /* name of the device */
-    "Up",         /* name for the mapping of pin 0 (UP) */
-    "Down",       /* name for the mapping of pin 1 (DOWN) */
-    "Left",       /* name for the mapping of pin 2 (LEFT) */
-    "Right",      /* name for the mapping of pin 3 (RIGHT) */
-    "Fire1",      /* name for the mapping of pin 4 (FIRE-1/SNES-A) */
-    "Fire2",      /* name for the mapping of pin 5 (FIRE-2/SNES-B) */
-    "Fire3",      /* name for the mapping of pin 6 (FIRE-3/SNES-X) */
-    NULL,         /* NO mapping of pin 7 (SNES-Y) */
-    NULL,         /* NO mapping of pin 8 (SNES-LB) */
-    NULL,         /* NO mapping of pin 9 (SNES-RB) */
-    NULL,         /* NO mapping of pin 10 (SNES-SELECT) */
-    NULL,         /* NO mapping of pin 11 (SNES-START) */
-    NULL,         /* NO mapping of pot 1 (POT-X) */
-    NULL          /* NO mapping of pot 2 (POT-Y) */
-};
-
-static joyport_mapping_t joystick_no_pot_mapping = {
-    "Joystick",   /* name of the device */
-    "Up",         /* name for the mapping of pin 0 (UP) */
-    "Down",       /* name for the mapping of pin 1 (DOWN) */
-    "Left",       /* name for the mapping of pin 2 (LEFT) */
-    "Right",      /* name for the mapping of pin 3 (RIGHT) */
-    "Fire",       /* name for the mapping of pin 4 (FIRE-1/SNES-A) */
-    NULL,         /* NO mapping of pin 5 (FIRE-2/SNES-B) */
-    NULL,         /* NO mapping of pin 6 (FIRE-3/SNES-X) */
-    NULL,         /* NO mapping of pin 7 (SNES-Y) */
-    NULL,         /* NO mapping of pin 8 (SNES-LB) */
-    NULL,         /* NO mapping of pin 9 (SNES-RB) */
-    NULL,         /* NO mapping of pin 10 (SNES-SELECT) */
-    NULL,         /* NO mapping of pin 11 (SNES-START) */
-    NULL,         /* NO mapping of pot 1 (POT-X) */
-    NULL          /* NO mapping of pot 2 (POT-Y) */
-};
-
-static joyport_mapping_t snes_mapping = {
-    "SNES Pad",     /* name of the device */
-    "D-Pad Up",     /* name for the mapping of pin 0 (UP) */
-    "D-Pad Down",   /* name for the mapping of pin 1 (DOWN) */
-    "D-Pad Left",   /* name for the mapping of pin 2 (LEFT) */
-    "D-Pad Right",  /* name for the mapping of pin 3 (RIGHT) */
-    "A Button",     /* name for the mapping of pin 4 (FIRE-1/SNES-A) */
-    "B Button",     /* name for the mapping of pin 5 (FIRE-2/SNES-B) */
-    "X Button",     /* name for the mapping of pin 6 (FIRE-3/SNES-X) */
-    "Y Button",     /* name for the mapping of pin 7 (SNES-Y) */
-    "Left Bumber",  /* name for the mapping of pin 8 (SNES-LB) */
-    "Right Bumper", /* name for the mapping of pin 9 (SNES-RB) */
-    "Select",       /* name for the mapping of pin 10 (SNES-SELECT) */
-    "Start",        /* name for the mapping of pin 11 (SNES-START) */
-    NULL,           /* NO mapping of pot 1 (POT-X) */
-    NULL            /* NO mapping of pot 2 (POT-Y) */
-};
-
+/* FIXME: this can be removed */
 void joystick_set_snes_mapping(int port)
 {
-    joyport_set_mapping(&snes_mapping, port);
+    joyport_set_mapping(NULL, port);
 }
 
 static int joyport_enable_joystick(int port, int val)
 {
-    joyport_mapping_t *mapping = NULL;
-
     joyport_joystick[port] = (val) ? 1 : 0;
     if (val) {
-        if (port == JOYPORT_1 || port == JOYPORT_2 || (port == JOYPORT_PLUS4_SIDCART && machine_class == VICE_MACHINE_PLUS4)) {
-            if (joyport_port_has_pot(port)) {
-                mapping = &joystick_mapping;
-            } else {
-                mapping = &joystick_no_pot_mapping;
-            }
-        } else {
-            if (joystick_adapter_is_snes()) {
-                mapping = &snes_mapping;
-            } else {
-                mapping = &joystick_no_pot_mapping;
-            }
-        }
-        joyport_set_mapping(mapping, port);
+        joyport_set_mapping(NULL, port);
     } else {
         joyport_clear_mapping(port);
     }
@@ -783,13 +756,13 @@ static uint8_t read_joystick(int port)
 static uint8_t read_potx(int port)
 {
     /* printf("read_potx %d %02x %02x %02x\n", port, joystick_value[port + 1]); */
-    return joystick_value[port] & JOYPAD_FIRE2 ? 0x00 : 0xff;
+    return (joystick_value[port] & JOYPAD_FIRE2) ? 0x00 : 0xff;
 }
 
 static uint8_t read_poty(int port)
 {
     /* printf("read_poty %d %02x %02x %02x\n", port, joystick_value[port + 1]); */
-    return joystick_value[port] & JOYPAD_FIRE3 ? 0x00 : 0xff;
+    return (joystick_value[port] & JOYPAD_FIRE3) ? 0x00 : 0xff;
 }
 
 
@@ -899,16 +872,24 @@ static int set_joystick_device(int val, void *param)
 /* POT mapping (used by GTK joystick drivers) */
 void joy_set_axis_value(joystick_device_t *joydev, joystick_axis_t *axis, int value)
 {
-    if ((joydev->joyport == 0 || joydev->joyport == 1) && (axis->mapping.pot > 0)) {
+    if ((joydev->joyport == 0 || joydev->joyport == 1) &&
+        (axis->mapping.pot > 0 && axis->mapping.pot <= 2)) {
         int range = axis->maximum - axis->minimum;
-        int scaled = (255 * (value - axis->minimum)) / range;
+        int scaled;
+
+        if (range == 0) {
+            /* invalid axis limits, ignore */
+            return;
+        }
+        scaled = (255 * (value - axis->minimum)) / range;
         /* CAUTION: POT value is in 0-255 range here */
         joystick_axis_value[joydev->joyport][axis->mapping.pot - 1] = scaled;
     }
 }
 
+#if (defined USE_SDLUI || defined USE_SDL2UI)
 /* POT mapping (used by SDL) */
-void joystick_set_axis_value(unsigned int joynum, unsigned int axis_idx, uint8_t value)
+void joystick_set_axis_value(unsigned int joynum, unsigned int axis_idx, int value)
 {
     if (joynum < num_joystick_devices) {
         joystick_device_t *joydev = joystick_devices[joynum];
@@ -917,9 +898,12 @@ void joystick_set_axis_value(unsigned int joynum, unsigned int axis_idx, uint8_t
     }
 }
 
-static char mapping_retval[50];
+
+#define MAPPING_STRING_MAXLEN 50
+static char mapping_retval[MAPPING_STRING_MAXLEN + 1];
 
 /* POT mapping */
+/* FIXME: this seems SDL UI specific */
 char *get_joy_pot_mapping_string(int joystick_device_num, int pot)
 {
     int j;
@@ -938,15 +922,28 @@ char *get_joy_pot_mapping_string(int joystick_device_num, int pot)
     return retval;
 }
 
+/* FIXME: SDL UI specific */
+static void append_to_mapping_string(char *index_string, char *type_string, int index, int sub_index)
+{
+    char temp_string[MAPPING_STRING_MAXLEN];
+    if (index_string != NULL ) {
+        snprintf(temp_string, MAPPING_STRING_MAXLEN,
+                "%s%d,%s%d ", type_string, index, index_string, sub_index);
+    } else {
+        snprintf(temp_string, MAPPING_STRING_MAXLEN,
+                "%s%d ", type_string, index);
+    }
+    if ((strlen(temp_string) + strlen(mapping_retval)) < MAPPING_STRING_MAXLEN) {
+        strcat(mapping_retval, temp_string);
+    }
+}
+
+/* FIXME: SDL UI specific */
 char *get_joy_pin_mapping_string(int joystick_device_num, int pin)
 {
     int j;
-    int valid = 0;
-    int index = 0;
-    int sub_index = 0;
-    char *retval = NULL;
-    char *type_string = NULL;
-    char *index_string = NULL;
+
+    mapping_retval[0] = 0;
 
     if (joystick_device_num >= 0 && joystick_device_num < num_joystick_devices) {
         joystick_device_t *joydev = joystick_devices[joystick_device_num];
@@ -957,19 +954,11 @@ char *get_joy_pin_mapping_string(int joystick_device_num, int pin)
             joystick_mapping_t *negative = &axis->mapping.negative;
 
             if (positive->action == JOY_ACTION_JOYSTICK && positive->value.joy_pin == pin) {
-                valid++;
-                type_string  = "Ax";
-                index_string = "I";
-                index        = j;
-                sub_index    = 0;
+                append_to_mapping_string("I", "Ax", j, 0);
             }
 
             if (negative->action == JOY_ACTION_JOYSTICK && negative->value.joy_pin == pin) {
-                valid++;
-                type_string  = "Ax";
-                index_string = "I";
-                index        = j;
-                sub_index    = 1;
+                append_to_mapping_string("I", "Ax", j, 1);
             }
         }
 
@@ -979,11 +968,7 @@ char *get_joy_pin_mapping_string(int joystick_device_num, int pin)
 
             if (mapping->action == JOY_ACTION_JOYSTICK) {
                 if (mapping->value.joy_pin == pin) {
-                    valid++;
-                    type_string  = "Bt";
-                    index_string = NULL;
-                    index        = j;
-                    sub_index    = 0;
+                    append_to_mapping_string(NULL, "Bt", j, 0);
                 }
             }
         }
@@ -997,72 +982,38 @@ char *get_joy_pin_mapping_string(int joystick_device_num, int pin)
 
             if (up->action == JOY_ACTION_JOYSTICK) {
                 if (up->value.joy_pin == pin) {
-                    valid++;
-                    type_string  = "Ht";
-                    index_string = "I";
-                    index        = j;
-                    sub_index    = 0;
+                    append_to_mapping_string("I", "Ht", j, 0);
                 }
             }
 
             if (down->action == JOY_ACTION_JOYSTICK) {
                 if (down->value.joy_pin == pin) {
-                    valid++;
-                    type_string  = "Ht";
-                    index_string = "I";
-                    index        = j;
-                    sub_index    = 1;
+                    append_to_mapping_string("I", "Ht", j, 1);
                 }
             }
 
             if (left->action == JOY_ACTION_JOYSTICK) {
                 if (left->value.joy_pin == pin) {
-                    valid++;
-                    type_string  = "Ht";
-                    index_string = "I";
-                    index        = j;
-                    sub_index    = 2;
+                    append_to_mapping_string("I", "Ht", j, 2);
                 }
             }
 
             if (right->action == JOY_ACTION_JOYSTICK) {
                 if (right->value.joy_pin == pin) {
-                    valid++;
-                    type_string  = "Ht";
-                    index_string = "I";
-                    index        = j;
-                    sub_index    = 3;
+                    append_to_mapping_string("I", "Ht", j, 3);
                 }
             }
         }
     }
-    if (valid > 1) {
-        retval = "Multiple";
-    }
-    if (valid == 1) {
-        if (index_string != NULL ) {
-            snprintf(mapping_retval, sizeof mapping_retval,
-                    "%s%d, %s%d", type_string, index, index_string, sub_index);
-        } else {
-            snprintf(mapping_retval, sizeof mapping_retval,
-                    "%s%d", type_string, index);
-        }
-        retval = mapping_retval;
-    }
-
-    return retval;
+    return mapping_retval;
 }
 
+/* FIXME: SDL UI specific */
 char *get_joy_extra_mapping_string(int which)
 {
     int i, j;
-    int valid = 0;
-    int joy = 0;
-    int index = 0;
-    int sub_index = 0;
-    char *retval = NULL;
-    char *type_string = NULL;
-    char *index_string = NULL;
+
+    mapping_retval[0] = 0;
 
     for (i = 0; i < num_joystick_devices; i++) {
         joystick_device_t *joydev = joystick_devices[i];
@@ -1072,21 +1023,11 @@ char *get_joy_extra_mapping_string(int which)
             joystick_mapping_t *negative = &joydev->axes[j]->mapping.negative;
 
             if (positive->action == (which ? JOY_ACTION_MAP : JOY_ACTION_UI_ACTIVATE)) {
-                valid++;
-                joy          = i;
-                type_string  = "Ax";
-                index_string = "I";
-                index        = j;
-                sub_index    = 0;
+                append_to_mapping_string("I", "Ax", j, 0);
             }
 
             if (negative->action == (which ? JOY_ACTION_MAP : JOY_ACTION_UI_ACTIVATE)) {
-                valid++;
-                joy          = i;
-                type_string  = "Ax";
-                index_string = "I";
-                index        = j;
-                sub_index    = 1;
+                append_to_mapping_string("I", "Ax", j, 1);
             }
         }
 
@@ -1094,12 +1035,7 @@ char *get_joy_extra_mapping_string(int which)
             joystick_mapping_t *mapping = &joydev->buttons[j]->mapping;
 
             if (mapping->action == (which ? JOY_ACTION_MAP : JOY_ACTION_UI_ACTIVATE)) {
-                valid++;
-                joy          = i;
-                type_string  = "Bt";
-                index_string = NULL;
-                index        = j;
-                sub_index    = 0;
+                append_to_mapping_string(NULL, "Bt", j, 0);
             }
         }
 
@@ -1110,59 +1046,23 @@ char *get_joy_extra_mapping_string(int which)
             joystick_mapping_t *right = &joydev->hats[j]->mapping.right;
 
             if (up->action == (which ? JOY_ACTION_MAP : JOY_ACTION_UI_ACTIVATE)) {
-                valid++;
-                joy          = i;
-                type_string  = "Ht";
-                index_string = "I";
-                index        = j;
-                sub_index    = 0;
+                append_to_mapping_string("I", "Ht", j, 0);
             }
 
             if (down->action == (which ? JOY_ACTION_MAP : JOY_ACTION_UI_ACTIVATE)) {
-                valid++;
-                joy          = i;
-                type_string  = "Ht";
-                index_string = "I";
-                index        = j;
-                sub_index    = 1;
+                append_to_mapping_string("I", "Ht", j, 1);
             }
 
             if (left->action == (which ? JOY_ACTION_MAP : JOY_ACTION_UI_ACTIVATE)) {
-                valid++;
-                joy          = i;
-                type_string  = "Ht";
-                index_string = "I";
-                index        = j;
-                sub_index    = 2;
+                append_to_mapping_string("I", "Ht", j, 2);
             }
 
             if (right->action == (which ? JOY_ACTION_MAP : JOY_ACTION_UI_ACTIVATE)) {
-                valid++;
-                joy          = i;
-                type_string  = "Ht";
-                index_string = "I";
-                index        = j;
-                sub_index    = 3;
+                append_to_mapping_string("I", "Ht", j, 3);
             }
         }
     }
-    if (valid > 1) {
-        retval = "Multiple";
-    }
-    if (valid == 1) {
-        if (index_string != NULL ) {
-            snprintf(mapping_retval, sizeof mapping_retval,
-                    "J%d, %s%d, %s%d",
-                    joy, type_string, index, index_string, sub_index);
-        } else {
-            snprintf(mapping_retval, sizeof mapping_retval,
-                    "J%d, %s%d",
-                    joy, type_string, index);
-        }
-        retval = mapping_retval;
-    }
-
-    return retval;
+    return mapping_retval;
 }
 
 /* POT mapping */
@@ -1188,6 +1088,7 @@ void joy_delete_pot_mapping(int joystick_device_num, int pot)
     }
 }
 
+/* delete all mappings from given joyport pin */
 void joy_delete_pin_mapping(int joystick_device_num, int pin)
 {
     int j;
@@ -1258,6 +1159,7 @@ void joy_delete_pin_mapping(int joystick_device_num, int pin)
         }
     }
 }
+#endif
 
 #if (defined USE_SDLUI || defined USE_SDL2UI)
 void joy_delete_extra_mapping(int type)
@@ -1398,10 +1300,24 @@ static void mapping_dump_map(FILE               *fp,
 /* write mapping for one joystick device */
 static void mapping_dump_device(FILE *fp, int dev_idx, joystick_device_t *joydev)
 {
+    archdep_runtime_info_t info;
     int   inp_idx;
     int   row    = 0;
 
-    fprintf(fp, "# %s\n", joydev->name);
+    archdep_get_runtime_info(&info);
+    fprintf(fp,
+        "# [%04x:%04x] \"%s\" (%d %s, %d %s, %d %s) %s, %s\n\n",
+        (unsigned int)joydev->vendor, (unsigned int)joydev->product, joydev->name,
+        joydev->num_axes, joydev->num_axes == 1 ? "axis" : "axes",
+        joydev->num_buttons, joydev->num_buttons == 1 ? "button" : "buttons",
+        joydev->num_hats, joydev->num_hats == 1 ? "hat" : "hats",
+        info.os_name,
+#ifdef USE_GTK3UI
+        "GTK"
+#else
+        "SDL"
+#endif
+    );
 
     /* dump axis mappings */
     for (inp_idx = 0; inp_idx < joydev->num_axes; inp_idx++) {
@@ -1524,7 +1440,7 @@ static void joy_arch_parse_keyword(char *buffer, joystick_device_t  *joydev)
 
     key = strtok(buffer + 1, " \t:");
 
-    if (!strcmp(key, "CLEAR")) {
+    if (key != NULL && !strcmp(key, "CLEAR")) {
         joy_arch_keyword_clear(joydev);
     }
 }
@@ -1951,7 +1867,7 @@ static bool joy_arch_parse_entry(const char *buffer, const char *filename, int l
 
             action_name[a] = state.bufptr[a];
             a++;
-            while (a < sizeof action_name &&
+            while (a < sizeof action_name - 1u &&
                    state.bufptr[a] != '\0' &&
                    (isalnum((unsigned char)(state.bufptr[a])) ||
                     state.bufptr[a] == '_' ||
@@ -1972,6 +1888,11 @@ static bool joy_arch_parse_entry(const char *buffer, const char *filename, int l
             /* map axis to potentiometer */
             if (!parse_int(state.bufptr, &endptr, &state.args.pot)) {
                 parser_log_error(&state, "missing potentiometer number.");
+                return false;
+            }
+            if (state.args.pot < 0 || state.args.pot > 2) {
+                parser_log_error(&state, "invalid potentiometer number %d.",
+                                 state.args.pot);
                 return false;
             }
             break;
@@ -2048,10 +1969,19 @@ int joy_arch_mapping_load(const char *filename, joystick_device_t *joydev)
 
             len = strlen(buffer);
             if (len == 0) {
+                /* end of file */
                 break;
             }
 
-            buffer[len - 1u] = 0; /* remove newline */
+            /* remove newline */
+            buffer[len - 1u] = 0;
+            len--;
+
+            /* remove extra CR that might exist in files created on Windows */
+            if ((len > 0) && (buffer[len - 1u] == 0x0d)) {
+                buffer[len - 1u] = 0;
+                len--;
+            }
 
             /* remove comments */
             /* What if a comment contains '#' (e.g. `# map button to "#"`)? */
@@ -2861,6 +2791,13 @@ int joystick_init(void)
 
 /*--------------------------------------------------------------------------*/
 
+/* JOYSTICK 1.2 snapshot module format:
+
+   type  | name                | description
+   -----------------------------------------
+   WORD  | joystick value      | current/last value read from the joystick port
+*/
+
 #define DUMP_VER_MAJOR   1
 #define DUMP_VER_MINOR   2
 
@@ -2870,6 +2807,7 @@ static int joystick_snapshot_write_module(snapshot_t *s, int port)
     char snapshot_name[16];
 
     sprintf(snapshot_name, "JOYSTICK%d", port);
+    DBG(("joystick_snapshot_write_module %s", snapshot_name));
 
     m = snapshot_module_create(s, snapshot_name, DUMP_VER_MAJOR, DUMP_VER_MINOR);
     if (m == NULL) {
@@ -2891,6 +2829,7 @@ static int joystick_snapshot_read_module(snapshot_t *s, int port)
     char snapshot_name[16];
 
     sprintf(snapshot_name, "JOYSTICK%d", port);
+    DBG(("joystick_snapshot_read_module %s", snapshot_name));
 
     m = snapshot_module_open(s, snapshot_name, &major_version, &minor_version);
     if (m == NULL) {
@@ -2902,7 +2841,7 @@ static int joystick_snapshot_read_module(snapshot_t *s, int port)
         return -1;
     }
 
-    if (SMR_W(m, &joystick_value[port + 1]) < 0) {
+    if (SMR_W(m, &joystick_value[port]) < 0) {
         snapshot_module_close(m);
         return -1;
     }
@@ -3054,7 +2993,7 @@ static void joy_perform_event(joystick_mapping_t *event, int joyport, int value)
 {
     switch (event->action) {
         case JOY_ACTION_JOYSTICK:
-            DBG(("joy_perform_event (JOY_ACTION_JOYSTICK) joyport: %d value: %d pin: %02x\n",
+            DBG(("joy_perform_event (JOY_ACTION_JOYSTICK) joyport: %d value: %d pin: %02x",
                  joyport, value, event->value.joy_pin));
             if (joyport >=0 && joyport < JOYPORT_MAX_PORTS) {
                 if (value) {
@@ -3065,7 +3004,7 @@ static void joy_perform_event(joystick_mapping_t *event, int joyport, int value)
             }
             break;
         case JOY_ACTION_KEYBOARD:
-            DBG(("joy_perform_event (JOY_ACTION_KEYBOARD) joyport: %d value: %d key: %02x/%02x/%02x\n",
+            DBG(("joy_perform_event (JOY_ACTION_KEYBOARD) joyport: %d value: %d key: %02x/%02x/%02x",
                  joyport, value, (unsigned int)event->value.key[0], (unsigned int)event->value.key[1], (unsigned int)event->value.key[2]));
             keyboard_set_keyarr_any(event->value.key[0], event->value.key[1], value);
             /* bit 0 of the flag value indicates a shifted key */
@@ -3077,7 +3016,7 @@ static void joy_perform_event(joystick_mapping_t *event, int joyport, int value)
             }
             break;
         case JOY_ACTION_UI_ACTIVATE:
-            DBG(("%s (JOY_ACTION_UI_ACTIVATE) joyport: %d value: %d\n", __func__, joyport, value));
+            DBG(("%s (JOY_ACTION_UI_ACTIVATE) joyport: %d value: %d", __func__, joyport, value));
             if ((joyport >= 0) && (joyport < JOYPORT_MAX_PORTS)) {
                 if (value) {
                     arch_ui_activate();
@@ -3085,7 +3024,7 @@ static void joy_perform_event(joystick_mapping_t *event, int joyport, int value)
             }
             break;
         case JOY_ACTION_UI_FUNCTION:
-            DBG(("%s (JOY_ACTION_UI_FUNCTION) joyport: %d value: %d\n", __func__, joyport, value));
+            DBG(("%s (JOY_ACTION_UI_FUNCTION) joyport: %d value: %d", __func__, joyport, value));
             if ((joyport >= 0) && (joyport < JOYPORT_MAX_PORTS)) {
                 if (value && event->value.ui_action > ACTION_NONE) {
                     ui_action_trigger(event->value.ui_action);
@@ -3093,7 +3032,7 @@ static void joy_perform_event(joystick_mapping_t *event, int joyport, int value)
             }
 #if 0   /* FIXME */
         case MENUACTION:
-            DBG(("joy_perform_event (MENUACTION) joyport: %d value: %d action: %d\n",
+            DBG(("joy_perform_event (MENUACTION) joyport: %d value: %d action: %d",
                  joyport, value,event->value.action));
             break;
 #endif
@@ -3162,23 +3101,29 @@ void joy_axis_event(joystick_axis_t *axis, int32_t value)
     joystick_axis_value_t prev    = axis->prev;
     int                   joyport = axis->device->joyport;
 
+    direction = joystick_axis_direction(axis, value);
+
 #if !(defined(USE_SDLUI) || defined(USE_SDL2UI) || defined(USE_HEADLESSUI))
     unsigned int           poll_state = axis->device->status & JOY_POLL_MASK;
 
     if (poll_state == JOY_POLL_NONE) {
         return;
-    } else if (poll_state == JOY_POLL_UI) {
-        joystick_ui_event(axis, JOY_INPUT_AXIS, value);
+    }
+
+    if (poll_state == JOY_POLL_UI) {
+        // Report to the UI even if the direction is the same as the previous one, as long as it's not middle
+        joystick_ui_event(axis, JOY_INPUT_AXIS, value, direction != prev);
+        axis->prev = direction;
         return;
     }
 #endif
 
-    direction = joystick_axis_direction(axis, value);
     if (direction == prev) {
         return;
     }
+    axis->prev = direction;
 
-    DBG(("joy_axis_event: joy: %s axis: %d value: %d: direction: %d prev: %d\n",
+    DBG(("joy_axis_event: joy: %s axis: %d value: %d: direction: %d prev: %d",
          axis->device->name, axis->index, value, direction, prev));
 
     /* release directions first if needed */
@@ -3196,8 +3141,6 @@ void joy_axis_event(joystick_axis_t *axis, int32_t value)
     if (direction == JOY_AXIS_NEGATIVE) {
         joy_perform_event(&axis->mapping.negative, joyport, 1);
     }
-
-    axis->prev = direction;
 }
 
 
@@ -3251,7 +3194,7 @@ void joy_button_event(joystick_button_t *button, int32_t value)
     if (poll_state == JOY_POLL_NONE) {
         return;
     } else if (poll_state == JOY_POLL_UI) {
-        joystick_ui_event(button, JOY_INPUT_BUTTON, value);
+        joystick_ui_event(button, JOY_INPUT_BUTTON, value, true);
         return;
     }
 #endif
@@ -3259,7 +3202,7 @@ void joy_button_event(joystick_button_t *button, int32_t value)
     if (value != button->prev) {
         int32_t pressed = joystick_button_pressed(button, value);
 
-        DBG(("joy_button_event: joy: %s, button: %d (%s) pressed: %d\n",
+        DBG(("joy_button_event: joy: %s, button: %d (%s) pressed: %d",
              button->device->name, button->index, button->name, pressed));
         joy_perform_event(&button->mapping, button->device->joyport, pressed);
         button->prev = value;
@@ -3283,7 +3226,7 @@ void joy_hat_event(joystick_hat_t *hat, int32_t value)
     if (poll_state == JOY_POLL_NONE) {
         return;
     } else if (poll_state == JOY_POLL_UI) {
-        joystick_ui_event(hat, JOY_INPUT_HAT, value);
+        joystick_ui_event(hat, JOY_INPUT_HAT, value, true);
         return;
     }
 #endif
@@ -3437,6 +3380,7 @@ const char *joystick_ui_get_next_device_name(int *id)
     return NULL;
 }
 
+/* called from vsync code (really hsync) */
 void joystick(void)
 {
     if (joy_driver.poll != NULL) {

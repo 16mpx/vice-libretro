@@ -1,7 +1,10 @@
 package dev.c64hobby.emulator
 
+import android.content.res.AssetManager
 import java.io.File
 import java.io.IOException
+
+private const val DTV_ROM = "dtvrom.bin"
 
 /** The folder the emulator core reads its extra files from: JiffyDOS ROMs and the cartridges to choose from. */
 class Roms(system: File, private val machine: Machine) {
@@ -19,6 +22,15 @@ class Roms(system: File, private val machine: Machine) {
         Rom("JiffyDOS_1581.bin", R.string.jiffy_1581, 32768, false),
         if (machine == Machine.C64 || machine == Machine.C64FAST)
             Rom("JiffyDOS_SX-64.bin", R.string.jiffy_sx64, 8192, false) else null)
+
+    /** The C64DTV can't start without its ROM, which comes with the app. */
+    fun unpack(assets: AssetManager) {
+        if (machine != Machine.C64DTV) return
+        val file = File(root, "C64DTV/$DTV_ROM")
+        if (file.length() > 0) return
+        file.parentFile?.mkdirs()
+        assets.open(DTV_ROM).use { rom -> file.outputStream().use { rom.copyTo(it) } }
+    }
 
     fun has(rom: Rom) = File(root, rom.file).isFile
     val jiffyReady get() = jiffy.filter { it.needed }.all { has(it) }

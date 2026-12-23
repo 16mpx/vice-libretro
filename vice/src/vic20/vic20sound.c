@@ -257,6 +257,18 @@ int machine_sid8_check_range(unsigned int sid_adr)
     return 0;
 }
 
+/* dummy function for now */
+int machine_sid9_check_range(unsigned int sid_adr)
+{
+    return 0;
+}
+
+/* dummy function for now */
+int machine_sid10_check_range(unsigned int sid_adr)
+{
+    return 0;
+}
+
 void machine_sid2_enable(int val)
 {
 }
@@ -316,8 +328,13 @@ static int vic_sound_machine_calculate_samples(sound_t **psid, float *pbuf, int 
         *delta_t -= samples_to_do;
     }
     if (*delta_t > 0) {
-        snd.leftover_cycles += *delta_t;
-        vic_sound_clock(*delta_t);
+        /* When the buffer is full there can be any number of cycles left, eg
+           after a snapshot was loaded. Drop them, else samples_to_do above
+           becomes negative on the next call and we would never return. */
+        if (s < nr) {
+            snd.leftover_cycles += *delta_t;
+            vic_sound_clock(*delta_t);
+        }
         *delta_t = 0;
     }
     return s;
@@ -357,8 +374,13 @@ static int vic_sound_machine_calculate_samples(sound_t **psid, int16_t *pbuf, in
         *delta_t -= samples_to_do;
     }
     if (*delta_t > 0) {
-        snd.leftover_cycles += *delta_t;
-        vic_sound_clock(*delta_t);
+        /* When the buffer is full there can be any number of cycles left, eg
+           after a snapshot was loaded. Drop them, else samples_to_do above
+           becomes negative on the next call and we would never return. */
+        if (s < nr) {
+            snd.leftover_cycles += *delta_t;
+            vic_sound_clock(*delta_t);
+        }
         *delta_t = 0;
     }
     return s;

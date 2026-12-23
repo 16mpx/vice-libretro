@@ -143,6 +143,8 @@ libc64cart_a_SOURCES = \
 	magicdesk.c \
 	magicdesk16.c \
 	magicdesk.h \
+	magicdeskplus.c \
+	magicdeskplus.h \
 	magicdesk16.c \
 	magicdesk16.h \
 	magicformel.c \

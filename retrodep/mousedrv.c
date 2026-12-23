@@ -60,6 +60,15 @@ void mousedrv_init(void)
 {
 }
 
+void mousedrv_shutdown(void)
+{
+}
+
+/* the frontend pushes mouse input itself, see libretro-mapper.c */
+void mousedrv_poll(void)
+{
+}
+
 void mouse_button(int bnumber, int state)
 {
     switch (bnumber) {

@@ -1,6 +1,6 @@
 # VICE LIBRETRO
 
-Port of VICE, the Versatile Commodore Emulator 3.10
+Port of VICE, the Versatile Commodore Emulator 3.11
 
 Source base: [https://sourceforge.net/projects/vice-emu/files/releases/vice-3.10.tar.gz](https://sourceforge.net/projects/vice-emu/files/releases/vice-3.10.tar.gz)
 

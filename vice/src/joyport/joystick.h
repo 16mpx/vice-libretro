@@ -35,13 +35,40 @@
 #include <stdint.h>
 #include "lib.h"
 
+/*
+Bit     Name    Standard    3 Buttons       Paddles    SNES-Pad           Microflyte
+---     ----    --------    ---------       -------    --------           ----------
+ 0      Up      Up          Up                         D-Pad Up           Throttle up
+ 1      Down    Down        Down                       D-Pad Down         Throttle down
+ 2      Left    Left        Left                       D-Pad Left         Brake
+ 3      Right   Right       Right                      D-Pad Right        Flaps
+ 4      Fire    Fire        Fire            Button 1   B   (South/Down)   Reset
+ 5      Fire2               Fire 2 (POTX)   Button 2   Y   (West/Right)
+ 6      Fire3               Fire 3 (POTY)              A   (East/Left)
+ 7      Fire4                                          X   (North/Up)
+ 8      Fire5                                          Left Shoulder
+ 9      Fire6                                          Right Shoulder
+10      Fire7                                          Select
+11      Fire8                                          Start
 
+        POTX                                Paddle 1                      Left/Right
+        POTY                                Paddle 2                      Up/Down
+
+NOTE: make sure to keep the bits in an order that will make some sense for all
+      supported devices (regular joysticks AND SNES Pads)
+
+CAUTION: when changing the order of the bits, (re)test all the controllers that
+         use them. also the order of some string arrays might have to be fixed.
+*/
+
+/* values used for control port mapping */
 #define JOYSTICK_DIRECTION_NONE  0
 #define JOYSTICK_DIRECTION_UP    1
 #define JOYSTICK_DIRECTION_DOWN  2
 #define JOYSTICK_DIRECTION_LEFT  4
 #define JOYSTICK_DIRECTION_RIGHT 8
 
+/* autofire */
 #define JOYSTICK_AUTOFIRE_OFF   0
 #define JOYSTICK_AUTOFIRE_ON    1
 
@@ -419,7 +446,7 @@ int joystick_cmdline_options_init(void);
 int joy_sdl_init(void);
 int joy_sdl_resources_init(void);
 int joy_sdl_cmdline_options_init(void);
-void joystick_set_axis_value(unsigned int index, unsigned int axis, uint8_t value);
+void joystick_set_axis_value(unsigned int index, unsigned int axis, int value);
 
 
 int joystick_check_set(signed long key, int keysetnum, unsigned int joyport);
@@ -433,6 +460,10 @@ void joystick_set_value_or(unsigned int joyport, uint16_t value);
 void joystick_set_value_and(unsigned int joyport, uint16_t value);
 void joystick_clear(unsigned int joyport);
 void joystick_clear_all(void);
+
+/* joystick bits set from the monitor, independent of the host joystick */
+void joystick_inject_set(unsigned int joyport, uint16_t value);
+uint16_t joystick_inject_get(unsigned int joyport);
 
 void joystick_event_playback(CLOCK offset, void *data);
 void joystick_event_delayed_playback(void *data);
@@ -577,10 +608,11 @@ void joystick_ui_poll_teardown(void);
 
 /** \brief  Callback for the UI to receive joystick events
  *
- * \param[in]   input   event source (#joystick_axis_t, #joystick_button_t or #joystick_hat_t)
- * \param[in]   type    type of \a input
- * \param[in]   value   raw value for \a input
+ * \param[in]   input          event source (#joystick_axis_t, #joystick_button_t or #joystick_hat_t)
+ * \param[in]   type           type of \a input
+ * \param[in]   value          raw value for \a input
+ * \param[in]   major_change   whether this represents a major change in the value of \a input (e.g. axis direction change, button press or release, or a hat direction change)
  */
-void joystick_ui_event(void *input, joystick_input_t type, int32_t value);
+void joystick_ui_event(void *input, joystick_input_t type, int32_t value, bool major_change);
 
 #endif

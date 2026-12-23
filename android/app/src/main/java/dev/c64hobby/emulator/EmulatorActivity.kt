@@ -80,6 +80,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         val saves = File(filesDir, "saves").apply { mkdirs() }
         states = States(filesDir, machine, game)
         roms = Roms(system, machine)
+        roms.unpack(assets)
         content = Content(this, machine)
         filters = Filters(this)
         filters.apply()
